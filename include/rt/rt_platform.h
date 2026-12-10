@@ -30,7 +30,7 @@ typedef uint rt_uint;
 #define RT_FMAX(x, y) metal::fmax(x, y)
 #define RT_FMIN(x, y) metal::fmin(x, y)
 /* Bit test instead of metal::isfinite, which fast-math may assume true. */
-#define RT_ISFINITE(x) ((metal::as_type<uint>(x) & 0x7f800000u) != 0x7f800000u)
+#define RT_ISFINITE(x) ((as_type<uint>(x) & 0x7f800000u) != 0x7f800000u)
 
 #else /* C / C++ / CUDA host */
 
