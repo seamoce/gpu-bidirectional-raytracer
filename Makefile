@@ -1,97 +1,114 @@
 #
-# GPU Bidirectional Ray Tracer
+# bdpt - bidirectional path tracer
 #
 #   make            build everything supported on this machine
-#   make test       build and run the unit tests (no GPU needed)
-#   make ref        CPU reference renderer  -> build/smallpt_ref
-#   make metal      Metal renderer (macOS)  -> build/smallpt_metal
-#   make cuda       legacy CUDA renderer    -> smallptCPU
+#   make test       unit tests (no GPU needed)
+#   make cpu        build/bdpt-cpu     CPU reference renderer (any OS)
+#   make metal      build/bdpt-metal   Metal renderer (macOS)
+#   make cuda       build/bdpt-cuda    CUDA renderer (needs nvcc)
+#
+# Layout: src/kernel   shared rendering code (C99 / C++ / MSL / CUDA)
+#         src/host     backend-independent host code
+#         src/backends one directory per compute API
+#         src/apps     executables
 #
 
 UNAME_S := $(shell uname -s)
 BUILD   := build
+OBJ     := $(BUILD)/obj
 
 CC      ?= cc
+CXX     ?= c++
 CFLAGS  ?= -O2 -g
 # Flags the build needs regardless of a user-supplied CFLAGS.
-ALL_CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -Wno-unknown-pragmas -Iinclude -Isrc $(CFLAGS)
-LDLIBS  += -lm
+ALL_CFLAGS := -std=c11 -Wall -Wextra -Wpedantic -Wno-unknown-pragmas -Isrc -MMD -MP $(CFLAGS)
+LDLIBS  := -lm
 
-# OpenMP is optional: the reference renderer is just slower without it.
+# OpenMP is optional: the CPU backend is just slower without it.
 ifeq ($(UNAME_S),Darwin)
   OPENMP_FLAGS ?=
 else
   OPENMP_FLAGS ?= -fopenmp
 endif
 
-RT_HEADERS   := $(wildcard include/rt/*.h)
-CORE_SOURCES := src/core/scene.c src/core/camera_rig.c src/core/image_io.c \
-                src/core/render_config.c src/core/cli_options.c
-CORE_HEADERS := $(wildcard src/core/*.h)
-CPU_SOURCES  := src/cpu/cpu_renderer.c
-TEST_SOURCES := $(wildcard tests/unit/*.c)
+NVCC       ?= nvcc
+NVCC_ARCH  ?= -arch=sm_70
+NVCCFLAGS  ?= -O2 -g
+HAVE_NVCC  := $(shell command -v $(NVCC) 2>/dev/null)
 
+obj = $(patsubst %,$(OBJ)/%.o,$(basename $(1)))
+
+KERNEL_HEADERS := $(wildcard src/kernel/*.h)
+HOST_OBJS  := $(call obj,$(wildcard src/host/*.c))
+APP_OBJS   := $(call obj,$(wildcard src/apps/common/*.c))
+CPU_OBJS   := $(call obj,$(wildcard src/backends/cpu/*.c))
+TEST_OBJS  := $(call obj,$(wildcard tests/unit/*.c))
+METAL_OBJS := $(call obj,$(wildcard src/backends/metal/*.m) $(wildcard src/apps/macos/*.m))
+CUDA_OBJS  := $(call obj,$(wildcard src/backends/cuda/*.cu))
+
+ALL_TARGETS := cpu test
 ifeq ($(UNAME_S),Darwin)
-all: ref metal test
-else
-all: ref test
+  ALL_TARGETS += metal
+endif
+ifneq ($(HAVE_NVCC),)
+  ALL_TARGETS += cuda
 endif
 
-.PHONY: all ref metal test check-cxx cuda smallptCPU clean cleanobj
+.PHONY: all cpu metal cuda test check-cxx metal-shaders clean
+all: $(ALL_TARGETS)
 
-# ---------------------------------------------------------------- reference
-ref: $(BUILD)/smallpt_ref
+# ------------------------------------------------------------------ compile rules
+$(OBJ)/%.o: %.c
+	@mkdir -p $(dir $@)
+	$(CC) $(ALL_CFLAGS) $(OPENMP_FLAGS) $(EXTRA_CFLAGS) -c $< -o $@
 
-$(BUILD)/smallpt_ref: src/apps/smallpt_ref.c $(CORE_SOURCES) $(CPU_SOURCES) $(RT_HEADERS) $(CORE_HEADERS) src/cpu/cpu_renderer.h
-	@mkdir -p $(BUILD)
-	$(CC) $(ALL_CFLAGS) $(OPENMP_FLAGS) -o $@ src/apps/smallpt_ref.c $(CORE_SOURCES) $(CPU_SOURCES) $(LDLIBS)
+$(OBJ)/%.o: %.m
+	@mkdir -p $(dir $@)
+	clang $(filter-out -std=c11 -Wpedantic,$(ALL_CFLAGS)) -fobjc-arc -fmodules -mmacosx-version-min=11.0 \
+	    -DRT_SOURCE_ROOT='"$(CURDIR)"' -c $< -o $@
 
-# ---------------------------------------------------------------- unit tests
+$(OBJ)/%.o: %.cu
+	@mkdir -p $(dir $@)
+	$(NVCC) $(NVCCFLAGS) $(NVCC_ARCH) -std=c++14 -Isrc -c $< -o $@
+
+# nvcc dependency-file flags vary by version: list header dependencies explicitly.
+$(CUDA_OBJS): $(KERNEL_HEADERS) $(wildcard src/backends/cuda/*.cuh src/backends/cuda/*.h src/host/*.h)
+
+$(TEST_OBJS): EXTRA_CFLAGS := -DTEST_ASSET_DIR='"assets/scenes"'
+
+# ------------------------------------------------------------------ executables
+cpu: $(BUILD)/bdpt-cpu
+$(BUILD)/bdpt-cpu: $(call obj,src/apps/cli/main.c) $(APP_OBJS) $(HOST_OBJS) $(CPU_OBJS)
+	$(CC) $(OPENMP_FLAGS) -o $@ $^ $(LDLIBS)
+
+metal: $(BUILD)/bdpt-metal
+$(BUILD)/bdpt-metal: $(METAL_OBJS) $(APP_OBJS) $(HOST_OBJS)
+	clang -o $@ $^ -framework Metal -framework MetalKit -framework Cocoa -framework QuartzCore $(LDLIBS)
+
+cuda: $(BUILD)/bdpt-cuda
+$(BUILD)/bdpt-cuda: $(call obj,src/apps/cuda/main.c) $(CUDA_OBJS) $(APP_OBJS) $(HOST_OBJS)
+	$(NVCC) $(NVCC_ARCH) -o $@ $^ $(LDLIBS)
+
+# ------------------------------------------------------------------ checks
 test: $(BUILD)/unit_tests check-cxx
 	./$(BUILD)/unit_tests
 
-$(BUILD)/unit_tests: $(TEST_SOURCES) $(wildcard tests/unit/*.h) $(CORE_SOURCES) $(CPU_SOURCES) $(RT_HEADERS) $(CORE_HEADERS)
+$(BUILD)/unit_tests: $(TEST_OBJS) $(HOST_OBJS) $(CPU_OBJS)
+	$(CC) $(OPENMP_FLAGS) -o $@ $^ $(LDLIBS)
+
+# The kernel headers must also be valid C++14, the language Metal and CUDA
+# build on. This catches C-only constructs without a Mac or an NVIDIA GPU.
+check-cxx: $(KERNEL_HEADERS)
+	@echo '#include "kernel/rt_kernel.h"' | $(CXX) -x c++ -std=c++14 -Wall -Wextra -Wpedantic -Werror -Isrc -fsyntax-only -
+	@echo "src/kernel compiles as C++14: ok"
+
+# Offline shader validation (needs the full Xcode, not just the Command Line Tools).
+metal-shaders: src/backends/metal/shaders/path_tracer.metal $(KERNEL_HEADERS)
 	@mkdir -p $(BUILD)
-	$(CC) $(ALL_CFLAGS) $(OPENMP_FLAGS) -DTEST_ASSET_DIR='"assets/scenes"' -o $@ $(TEST_SOURCES) $(CORE_SOURCES) $(CPU_SOURCES) $(LDLIBS)
-
-# The kernel headers must also be valid C++14, the language Metal shaders
-# are based on. This catches C-only constructs without needing a Mac.
-check-cxx: $(RT_HEADERS)
-	@echo '#include "rt/rt_kernel.h"' | $(CXX) -x c++ -std=c++14 -Wall -Wextra -Wpedantic -Werror -Iinclude -fsyntax-only -
-	@echo "rt/*.h compile as C++14: ok"
-
-# ---------------------------------------------------------------- Metal (macOS)
-METAL_SOURCES := src/metal/main.m src/metal/metal_path_tracer.m src/metal/render_view.m \
-                 src/metal/shader_library.m
-METAL_FLAGS   := -fobjc-arc -fmodules -mmacosx-version-min=11.0
-METAL_LIBS    := -framework Metal -framework MetalKit -framework Cocoa -framework QuartzCore
-
-metal: $(BUILD)/smallpt_metal
-
-$(BUILD)/smallpt_metal: $(METAL_SOURCES) $(wildcard src/metal/*.h) src/metal/shaders/path_tracer.metal $(CORE_SOURCES) $(RT_HEADERS) $(CORE_HEADERS)
-	@mkdir -p $(BUILD)
-	clang $(filter-out -std=c11,$(ALL_CFLAGS)) $(METAL_FLAGS) -DRT_SOURCE_ROOT='"$(CURDIR)"' -o $@ $(METAL_SOURCES) $(CORE_SOURCES) $(METAL_LIBS) $(LDLIBS)
-
-# Optional offline shader validation (needs the full Xcode, not just the CLT).
-metal-shaders: src/metal/shaders/path_tracer.metal $(RT_HEADERS)
-	@mkdir -p $(BUILD)
-	xcrun -sdk macosx metal -std=macos-metal2.3 -Wall -Werror -Iinclude -c $< -o $(BUILD)/path_tracer.air
+	xcrun -sdk macosx metal -std=macos-metal2.3 -Wall -Werror -Isrc -c $< -o $(BUILD)/path_tracer.air
 	xcrun -sdk macosx metallib $(BUILD)/path_tracer.air -o $(BUILD)/path_tracer.metallib
 
-# ---------------------------------------------------------------- legacy CUDA
-NVCC       = nvcc
-NVCCFLAGS  = -g -Iinclude
-CUDA_LIBS  = -lm -lGLU -lGL -lglut -lGLEW -lcurand --ptxas-options=-v
-CUDA_SOURCES = src/device.cu src/smallpt_cpu.c src/display_func.c src/MersenneTwister_kernel.cu
-
-cuda: smallptCPU
-
-smallptCPU: $(CUDA_SOURCES)
-	$(NVCC) $(NVCCFLAGS) -DSMALLPT_CPU -o smallptCPU $(CUDA_SOURCES) $(CUDA_LIBS)
-
-# ---------------------------------------------------------------- housekeeping
 clean:
-	rm -rf $(BUILD) smallptCPU smallptGPU image.ppm
+	rm -rf $(BUILD) image.ppm
 
-cleanobj:
-	rm -f core *.o a.out
+-include $(shell find $(OBJ) -name '*.d' 2>/dev/null)

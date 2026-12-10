@@ -5,11 +5,26 @@ IndentWidth: 4
 TabWidth: 4
 UseTab: ForIndentation
 ColumnLimit: 0
-BreakBeforeBraces: Allman
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: true
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: false
+  BeforeCatch: true
+  BeforeElse: true
+  BeforeWhile: false
+  SplitEmptyFunction: true
 PointerAlignment: Left
 DerivePointerAlignment: false
 AllowShortIfStatementsOnASingleLine: false
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortBlocksOnASingleLine: false
 SortIncludes: false
+IndentExternBlock: NoIndent
 ...

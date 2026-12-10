@@ -1,139 +1,97 @@
-# GPU Bidirectional Ray Tracer
+# bdpt — GPU Bidirectional Ray Tracer
 
-A bidirectional path tracing renderer written in C, with GPU backends for **Metal** (macOS, Apple silicon and Intel Macs) and **CUDA** (NVIDIA, legacy), plus a CPU reference renderer that runs anywhere. This project implements advanced rendering techniques including global illumination, caustics, and various material types (diffuse, specular, refractive).
+A bidirectional path tracer written in C with three interchangeable backends: **Metal** (macOS), **CUDA** (NVIDIA)
+and a **CPU** reference renderer that runs anywhere. All three run the same light transport code, so they
+produce the same image for the same seed.
 
 ![Sample Render](https://raw.githubusercontent.com/sim186/gpu_bidirectional_raytracer/master/assets/images/path.png)
 
 ## Features
 
-- **GPU Accelerated**: Metal compute kernels on macOS; the original CUDA kernels for NVIDIA GPUs
-- **One integrator, many backends**: the light transport code lives in portable headers (`include/rt/`) compiled unchanged as C, C++ and Metal Shading Language
-- **Unit tested**: 47 tests covering the math, sampling, materials, integrator, scene parser and renderer (`make test`, no GPU needed)
-- **Bidirectional Path Tracing**: Implements light path tracing from both camera and light sources
-- **Multiple Material Types**: 
-  - Diffuse surfaces
-  - Specular reflections (mirrors)
-  - Refractive materials (glass, water)
-  - Emissive light sources
-- **Real-time Visualization**: Uses OpenGL/GLUT for interactive rendering
-- **Scene File Support**: Load custom scenes from `.scn` files
-- **Cornell Box Scenes**: Includes multiple pre-configured test scenes
+- **Bidirectional path tracing**: light paths deposit virtual point lights; camera paths gather them together with direct light from the area lights
+- **One integrator, three backends**: `src/kernel/` compiles unchanged as C, C++, Metal Shading Language and CUDA
+- **Materials**: diffuse, mirror, glass (Fresnel), spherical area lights
+- **Interactive Metal app** with camera and object controls, plus headless rendering on every backend
+- **Unit tested**: 51 tests, no GPU needed (`make test`)
+- **Scene files**: `.scn` text format, 24 sample scenes
 
 ## Project Structure
 
 ```
-gpu-bidirectional-raytracer/
-├── include/rt/                 # Portable rendering core: C99 / C++14 / MSL
-│   ├── rt_platform.h           #   address spaces, math, types per language
-│   ├── rt_vec3.h               #   vector math
-│   ├── rt_rng.h                #   PCG random numbers (per pixel / per frame)
-│   ├── rt_geometry.h           #   rays, spheres, intersection
-│   ├── rt_sampling.h           #   sphere / cosine-hemisphere sampling
-│   ├── rt_scattering.h         #   diffuse, mirror and glass materials
-│   ├── rt_camera.h             #   pinhole camera
-│   ├── rt_film.h               #   accumulation, gamma, pixel packing
-│   ├── rt_integrator.h         #   light pass (virtual lights) + camera pass
-│   └── rt_kernel.h             #   umbrella header
-├── src/
-│   ├── core/                   # Host-side, backend independent (C)
-│   │   ├── scene.c             #   .scn parser, built-in Cornell box
-│   │   ├── camera_rig.c        #   keyboard camera movement
-│   │   ├── cli_options.c       #   command line parsing
-│   │   ├── render_config.c     #   render parameters -> kernel constants
-│   │   └── image_io.c          #   PPM output
-│   ├── cpu/cpu_renderer.c      # CPU backend (OpenMP), reference images
-│   ├── apps/smallpt_ref.c      # headless CPU renderer executable
-│   ├── metal/                  # Metal backend + macOS app (Objective-C)
-│   │   ├── shaders/path_tracer.metal
-│   │   ├── metal_path_tracer.m #   GPU buffers, pipelines, frame encoding
-│   │   ├── render_view.m       #   MTKView: display + keyboard input
-│   │   ├── shader_library.m    #   runtime shader compilation
-│   │   └── main.m
-│   └── *.cu, smallpt_cpu.c, display_func.c   # legacy CUDA + OpenGL renderer
-├── include/*.h                 # legacy CUDA headers
-├── tests/
-│   ├── unit/                   # unit tests (make test)
-│   ├── run_tests.sh            # repository sanity checks
-│   └── compare_images.py       # GPU vs CPU reference image comparison
-├── assets/                     # scenes (.scn), images, RNG data
-└── Makefile
+src/
+├── kernel/              shared rendering code: C99 / C++14 / Metal / CUDA (header-only)
+│   ├── rt_platform.h      per-language qualifiers, math, types
+│   ├── rt_vec3.h          vector math
+│   ├── rt_rng.h           PCG random streams (per pixel / per frame)
+│   ├── rt_geometry.h      rays, spheres, intersection
+│   ├── rt_sampling.h      sphere / cosine-hemisphere sampling
+│   ├── rt_scattering.h    diffuse, mirror and glass materials
+│   ├── rt_camera.h        pinhole camera
+│   ├── rt_film.h          accumulation, gamma, pixel packing
+│   ├── rt_integrator.h    light pass + camera pass
+│   └── rt_kernel.h        umbrella header
+├── host/                backend-independent host code (C, no GPU or window code)
+│   ├── scene.c            scene model
+│   ├── scene_loader.c     .scn parser, built-in Cornell box
+│   ├── camera_rig.c       camera movement
+│   ├── render_config.c    render parameters -> kernel constants
+│   ├── cli_options.c      command line parsing
+│   └── image_writer.c     PPM output
+├── backends/            one directory per compute API, same shape in each
+│   ├── cpu/               cpu_path_tracer.c (OpenMP)
+│   ├── metal/             metal_path_tracer.m, shader_compiler.m, shaders/path_tracer.metal
+│   └── cuda/              cuda_path_tracer.cu, path_tracer_kernels.cu
+└── apps/                executables: argument handling, wiring, UI
+    ├── common/            start-up and reporting shared by all apps
+    ├── cli/               -> build/bdpt-cpu
+    ├── macos/             -> build/bdpt-metal (window + headless)
+    └── cuda/              -> build/bdpt-cuda  (headless)
+tests/
+├── unit/                test_<module>.c for every module, test_main.c runner
+├── tools/               compare_images.py (GPU vs CPU reference)
+└── run_tests.sh         repository sanity checks
+assets/scenes/           .scn files
 ```
+
+Dependencies point one way: `apps` → `backends` → `host` → `kernel`.
 
 ## Prerequisites
 
-To build and run this project, you need:
-
-### macOS (Metal)
-- macOS 11 or later, any Mac with Metal support
-- Xcode Command Line Tools (`xcode-select --install`); the full Xcode is only needed for `make metal-shaders`
-
-### Linux / any OS (CPU reference renderer and tests)
-- A C11 compiler (GCC or Clang); OpenMP is used when available
-
-### Legacy CUDA renderer
-- **NVIDIA GPU**: CUDA-capable GPU (compute capability 2.0 or higher recommended)
-- **CUDA Toolkit**: Version 7.0 or later ([Download](https://developer.nvidia.com/cuda-downloads))
-- **GCC/G++**: Compatible with your CUDA version
-- **OpenGL Development Libraries**:
-  - `libGL`, `libGLU`
-  - `libglut` (FreeGLUT)
-  - `libGLEW`
-- **cuRAND**: CUDA Random Number Generation library (included with CUDA Toolkit)
-
-### Ubuntu/Debian Installation
-```bash
-sudo apt-get update
-sudo apt-get install build-essential freeglut3-dev libglew-dev
-```
-
-### Fedora/RHEL Installation
-```bash
-sudo dnf install gcc-c++ freeglut-devel glew-devel
-```
+| Target | Needs |
+|--------|-------|
+| `bdpt-cpu`, tests | a C11 compiler (GCC or Clang); OpenMP optional |
+| `bdpt-metal` | macOS 11+, Xcode Command Line Tools (`xcode-select --install`); full Xcode only for `make metal-shaders` |
+| `bdpt-cuda` | CUDA Toolkit 11+ (`nvcc`) and an NVIDIA GPU (default target `sm_70`, override with `NVCC_ARCH`) |
 
 ## Building
 
 ```bash
-git clone https://github.com/sim186/gpu-bidirectional-raytracer.git
-cd gpu-bidirectional-raytracer
-
-make            # macOS: Metal app + CPU renderer + tests; elsewhere: CPU renderer + tests
-make test       # unit tests only
-make metal      # build/smallpt_metal (macOS)
-make ref        # build/smallpt_ref   (CPU reference renderer)
-make cuda       # ./smallptCPU        (legacy CUDA; needs the deprecated cutil SDK headers)
+make            # everything this machine supports (CPU + tests; Metal on macOS; CUDA if nvcc is found)
+make test       # unit tests
+make cpu        # build/bdpt-cpu
+make metal      # build/bdpt-metal
+make cuda       # build/bdpt-cuda      e.g. make cuda NVCC_ARCH=-arch=sm_86
 make clean
 ```
 
 ## Usage
 
-### Metal (macOS)
-
 ```bash
-./build/smallpt_metal                                   # interactive, built-in Cornell box
-./build/smallpt_metal assets/scenes/cornell_glass.scn   # interactive, scene file
-./build/smallpt_metal --headless --spp 512 -o out.ppm assets/scenes/caustic.scn
+./build/bdpt-metal                                    # interactive window, built-in Cornell box
+./build/bdpt-metal assets/scenes/cornell_glass.scn    # interactive window, scene file
+./build/bdpt-metal --headless --spp 512 -o out.ppm assets/scenes/caustic.scn
+./build/bdpt-cuda  --spp 512 -o out.ppm assets/scenes/caustic.scn
+./build/bdpt-cpu   --spp 64  -o out.ppm assets/scenes/caustic.scn
 ```
 
-Run from the repository root (shaders are compiled from source at startup), or set `RT_SOURCE_ROOT`.
+All three accept `--width`, `--height`, `--spp`, `--seed`, `--vpls`, `--depth`, `--light-depth`, `--out`,
+`--help`, and the original form `<width> <height> <scene>`. Run `bdpt-metal` from the repository root
+(shaders are compiled from source at start-up) or set `RT_SOURCE_ROOT`.
 
-### CPU reference renderer
+With the same seed every backend traces the same random paths, so the CPU image is a reference for the
+GPUs: `python3 tests/tools/compare_images.py cpu.ppm gpu.ppm`.
 
-```bash
-./build/smallpt_ref --width 640 --height 480 --spp 256 -o out.ppm assets/scenes/cornell.scn
-```
-
-Both accept `--width`, `--height`, `--spp`, `--seed`, `--vpls`, `--depth`, `--light-depth`, `--out`
-and the legacy form `<width> <height> <scene>`. With the same seed, the Metal and CPU renderers trace
-the same random paths, so the CPU output is a reference image for the GPU (`tests/compare_images.py`).
-
-### Legacy CUDA renderer
-
-```bash
-./smallptCPU <width> <height> <scene_file>
-```
-
-### Interactive Controls
+### Interactive Controls (Metal)
 
 - **Arrow keys**: rotate the camera
 - **W / S, A / D**: move forward / back, left / right
@@ -176,71 +134,60 @@ The `assets/scenes/` directory contains various pre-configured scenes:
 ## Testing
 
 ```bash
-make test               # unit tests + C++14 compile check of the kernel headers
+make test               # unit tests + C++14 compile check of src/kernel
+./build/unit_tests rng  # only suites/tests whose name contains "rng"
 ./tests/run_tests.sh    # repository sanity checks
 ```
 
-The unit tests exercise the same kernel code the GPU runs: vector math, RNG statistics, sphere
-intersection edge cases, sampling distributions, Fresnel/Snell/total internal reflection, energy
-conservation of glass, an analytic irradiance check of light sampling, the scene parser (every bundled
-scene plus malformed input), camera movement, CLI parsing, PPM output, and determinism and convergence
-of the CPU renderer. CI (`.github/workflows/ci.yml`) also builds the Metal app on macOS and compiles the
-shaders with Apple's offline compiler.
+Every module has a `tests/unit/test_<module>.c`. The tests run the same kernel code the GPUs run: vector
+math, RNG statistics, intersection edge cases, sampling distributions, Snell/Fresnel/total internal
+reflection, energy conservation of glass, light sampling against an analytic irradiance, the scene parser
+(every bundled scene plus malformed input), camera movement, CLI parsing, PPM output, and determinism and
+convergence of the CPU renderer.
+
+CI (`.github/workflows/ci.yml`): unit tests on Linux and macOS; Metal app build, offline shader compile and
+a headless Metal render compared with the CPU reference on macOS; `nvcc` build in NVIDIA's CUDA container.
 
 ## Output
 
-Images are written as binary PPM. To convert: `sips -s format png out.ppm --out out.png` (macOS) or
+Images are binary PPM. Convert with `sips -s format png out.ppm --out out.png` (macOS) or
 `convert out.ppm out.png` (ImageMagick).
 
 ## Contributing
 
-Contributions are welcome! Here's how you can help:
-
-1. **Fork the repository**
-2. **Create a feature branch**: `git checkout -b feature/your-feature-name`
-3. **Make your changes**: Follow the existing code style
-4. **Test your changes**: Ensure the project builds and runs
-5. **Commit your changes**: `git commit -am 'Add some feature'`
-6. **Push to the branch**: `git push origin feature/your-feature-name`
-7. **Submit a pull request**
+1. Create a feature branch
+2. Keep `make test` and `./tests/run_tests.sh` green; add tests for new behaviour
+3. Format with `clang-format -i` (config in `.clang-format`)
+4. Open a pull request
 
 ### Code Style Guidelines
 
-- **Formatting:** `.clang-format` (tabs, Allman braces).
-- **Naming (C core and host code):**
-  - functions: `module_verb_object` in `snake_case`, prefixed by their module (`rt_scene_intersect`, `scene_load_file`, `camera_rig_yaw`). The `rt_` prefix also keeps the shared kernel code clear of Metal's built-ins (`dot`, `reflect`, `clamp`, ...).
-  - types: `PascalCase` (`RtSphere`, `CameraRig`); constants and macros: `UPPER_CASE` with a module prefix (`RT_MATERIAL_DIFFUSE`).
-  - Objective-C: Cocoa conventions (`MetalPathTracer`, `-encodeFrameToCommandBuffer:`).
-- **Kernel headers (`include/rt/`)** must stay in the common subset of C99, C++14 and MSL: no compound literals, designated initialisers, `double`, recursion or pointers without `RT_CONSTANT_PTR` / `RT_THREAD_PTR`. `make check-cxx` checks the C++ part.
-- **Responsibilities:** rendering math in `include/rt/`, host logic without GPU/window code in `src/core/`, one backend per directory. Every new function in `include/rt/` or `src/core/` gets a unit test.
-- **Errors:** library code returns status codes with a message; only executables print and exit.
-- **Comments:** explain the *why* and the math; no commented-out code (git keeps history).
+- **Placement by purpose:** rendering math in `src/kernel/`; host logic without GPU or window code in
+  `src/host/`; API-specific code in `src/backends/<api>/`; `main()` and UI in `src/apps/<app>/`.
+- **File = module:** `scene_loader.c` exports `scene_loader_*` and is tested by `tests/unit/test_scene_loader.c`.
+  Backends use the same names (`cpu_path_tracer`, `metal_path_tracer`, `cuda_path_tracer`).
+- **Naming (C):** functions `module_verb_object` in `snake_case` (`scene_loader_load_file`, `camera_rig_yaw`);
+  kernel functions use the `rt_` prefix, which also avoids clashes with Metal/CUDA built-ins (`dot`, `reflect`);
+  types `PascalCase` (`RtSphere`, `CameraRig`); macros `UPPER_CASE` with a module prefix (`RT_MATERIAL_DIFFUSE`).
+  Objective-C follows Cocoa conventions (`MetalPathTracer`, `-encodeFrameToCommandBuffer:`).
+- **Kernel portability:** `src/kernel/` must stay in the common subset of C99, C++14, MSL and CUDA: no compound
+  literals, designated initialisers, `double`, recursion, or pointers without `RT_CONSTANT_PTR` / `RT_THREAD_PTR`.
+- **Errors:** library code returns a status and a message; only `src/apps/` prints and exits.
+- **Comments:** explain the why and the math; no commented-out code.
 
 ## Known Issues
 
-- The legacy CUDA build needs the `cutil` helper headers, removed from the CUDA SDK since CUDA 5; it does not build with a current toolkit. The CUDA kernels do not yet use the shared `include/rt/` core.
-- The virtual-light term omits the 1/d² falloff (like the original, to avoid singularities), so it is a biased, stylised indirect-light estimate rather than a converging one.
+- The virtual-light term omits the 1/d² falloff (as in the original renderer, to avoid singularities), so it is a
+  stylised, biased indirect-light estimate rather than a converging one.
+- `bdpt-cuda` is headless; there is no interactive CUDA window yet.
+- The original CUDA/OpenGL renderer (`device.cu`, `smallpt_cpu.c`, `display_func.c`) was removed; it is in git
+  history up to commit `7e88317`.
 
 ## Troubleshooting
 
-### Build Errors
-
-**Problem**: `error: shader sources not found` (Metal)
-- **Solution**: Run from the repository root or set `RT_SOURCE_ROOT=/path/to/repo`
-
-**Problem**: `nvcc: command not found`
-- **Solution**: Ensure CUDA is installed and `nvcc` is in your PATH
-
-**Problem**: OpenGL headers not found
-- **Solution**: Install OpenGL development libraries (see Prerequisites)
-
-### Runtime Errors
-
-**Problem**: CUDA out of memory
-- **Solution**: Reduce `RAYNTHREAD` and `RAYNGRID` values, or use a smaller resolution
-
-**Problem**: Blank screen or no rendering
-- **Solution**: Check GPU compatibility, update NVIDIA drivers, verify scene file format
+- **`error: shader sources not found`** (Metal): run from the repository root or set `RT_SOURCE_ROOT=/path/to/repo`.
+- **`nvcc: command not found`**: install the CUDA Toolkit and add its `bin/` to `PATH`, or `make cuda NVCC=/path/to/nvcc`.
+- **`no kernel image is available for execution on the device`** (CUDA): rebuild for your GPU, e.g. `make clean cuda NVCC_ARCH=-arch=sm_89`.
 
 ## License
 
@@ -250,11 +197,12 @@ This project is licensed under the terms specified in the `LICENSE` file.
 
 - Based on the smallpt path tracer concept
 - Cornell Box scene from Cornell University Graphics Lab
-- Mersenne Twister random number generator implementation
+- PCG hash: Jarzynski & Olano, "Hash Functions for GPU Rendering" (JCGT 2020)
 
 ## References
 
 - [CUDA Programming Guide](https://docs.nvidia.com/cuda/cuda-c-programming-guide/)
+- [Metal Shading Language Specification](https://developer.apple.com/metal/Metal-Shading-Language-Specification.pdf)
 - [Path Tracing Algorithm](https://en.wikipedia.org/wiki/Path_tracing)
 - [smallpt: Global Illumination in 99 lines of C++](http://www.kevinbeason.com/smallpt/)
 

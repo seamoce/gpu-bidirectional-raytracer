@@ -13,10 +13,10 @@ jobs:
         run: make test
       - name: Repository checks
         run: ./tests/run_tests.sh
-      - name: Reference render
+      - name: CPU reference render
         run: |
-          make ref
-          ./build/smallpt_ref --width 160 --height 120 --spp 16 -o reference.ppm
+          make cpu
+          ./build/bdpt-cpu --width 160 --height 120 --spp 16 -o reference.ppm
 
   macos-metal:
     runs-on: macos-latest
@@ -30,17 +30,31 @@ jobs:
         run: make metal-shaders
       - name: CPU reference image
         run: |
-          make ref
-          ./build/smallpt_ref --width 160 --height 120 --spp 16 -o reference.ppm
+          make cpu
+          ./build/bdpt-cpu --width 160 --height 120 --spp 16 -o reference.ppm
       # Hosted runners are VMs; a usable GPU is not guaranteed, so this is informative.
       - name: Headless Metal render vs CPU reference
         continue-on-error: true
         run: |
-          ./build/smallpt_metal --headless --width 160 --height 120 --spp 16 -o metal.ppm
-          python3 tests/compare_images.py reference.ppm metal.ppm 3.0
+          ./build/bdpt-metal --headless --width 160 --height 120 --spp 16 -o metal.ppm
+          python3 tests/tools/compare_images.py reference.ppm metal.ppm 3.0
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: renders
           path: "*.ppm"
           if-no-files-found: ignore
+
+  # GitHub has no NVIDIA runners: build with nvcc in NVIDIA's container.
+  # Running bdpt-cuda needs a machine with an NVIDIA GPU.
+  cuda-build:
+    runs-on: ubuntu-latest
+    container: nvidia/cuda:12.6.3-devel-ubuntu22.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install make
+        run: apt-get update && apt-get install -y --no-install-recommends make
+      - name: Build CUDA renderer
+        run: make cuda NVCC_ARCH="-gencode arch=compute_70,code=sm_70 -gencode arch=compute_86,code=sm_86"
+      - name: Unit tests (same toolchain)
+        run: make test

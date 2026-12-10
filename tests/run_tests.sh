@@ -1,135 +1,60 @@
 #!/bin/bash
-# Basic validation tests for GPU Bidirectional Ray Tracer
-# These tests verify basic functionality without requiring GPU execution
+# Repository sanity checks (layout, header guards, scene files, Makefile).
+# The behavioural tests are the unit tests: `make test`.
+set -u
+cd "$(dirname "$0")/.."
 
-echo "====================================="
-echo "GPU Bidirectional Ray Tracer Tests"
-echo "====================================="
-
-# Test 1: Check if source files exist
-echo ""
-echo "Test 1: Verifying source files..."
 PASS=0
 FAIL=0
+pass() { echo "  ✓ $1"; PASS=$((PASS + 1)); }
+fail() { echo "  ✗ $1"; FAIL=$((FAIL + 1)); }
 
-check_file() {
-    if [ -f "$1" ]; then
-        echo "  ✓ $1 exists"
-        ((PASS++))
+echo "Layout"
+for dir in src/kernel src/host src/backends/cpu src/backends/metal src/backends/cuda \
+           src/apps/cli src/apps/macos src/apps/cuda src/apps/common tests/unit assets/scenes; do
+    [ -d "$dir" ] && pass "$dir/" || fail "$dir/ missing"
+done
+
+echo "Every module has a unit test file"
+for f in src/kernel/rt_*.h src/host/*.c src/backends/cpu/*.c; do
+    module=$(basename "${f%.*}")
+    case "$module" in rt_platform | rt_kernel) continue ;; esac
+    [ -f "tests/unit/test_${module}.c" ] && pass "$module" || fail "$module has no tests/unit/test_${module}.c"
+done
+
+echo "Header guards"
+for f in $(find src tests -name '*.h' -o -name '*.cuh'); do
+    guard=$(grep -m1 -E '^#ifndef [A-Z0-9_]+_(H|CUH)$' "$f" | awk '{print $2}')
+    if [ -n "$guard" ] && grep -qE "^#define $guard\$" "$f" && tail -3 "$f" | grep -q '^#endif'; then
+        pass "$f"
+    elif grep -q '^#import' "$f"; then
+        pass "$f (Objective-C, #import)"
     else
-        echo "  ✗ $1 missing"
-        ((FAIL++))
+        fail "$f has no proper include guard"
     fi
-}
+done
 
-check_file "src/device.cu"
-check_file "src/smallpt_cpu.c"
-check_file "src/display_func.c"
-check_file "src/MersenneTwister_kernel.cu"
-check_file "include/vec.h"
-check_file "include/geom.h"
-check_file "include/camera.h"
-check_file "include/scene.h"
-check_file "Makefile"
-
-# Test 2: Check if asset files exist
-echo ""
-echo "Test 2: Verifying asset files..."
-
-check_file "assets/data/MersenneTwister.dat"
-check_file "assets/scenes/cornell.scn"
-check_file "assets/scenes/simple.scn"
-
-# Test 3: Verify header guards
-echo ""
-echo "Test 3: Verifying header guards..."
-
-check_header_guard() {
-    FILE=$1
-    GUARD=$2
-    # Check that #ifndef appears before #define, and #endif exists
-    if head -5 "$FILE" | grep -q "#ifndef $GUARD" && head -10 "$FILE" | grep -E "#define[[:space:]]+$GUARD" > /dev/null && tail -5 "$FILE" | grep -q "#endif"; then
-        echo "  ✓ $FILE has proper header guards"
-        ((PASS++))
+echo "Scene files"
+for f in assets/scenes/*.scn; do
+    if grep -q '^camera ' "$f" && grep -q '^size ' "$f" && grep -q '^sphere ' "$f"; then
+        pass "$f"
     else
-        echo "  ✗ $FILE missing or improper header guards"
-        ((FAIL++))
+        fail "$f is not a valid scene"
     fi
-}
+done
 
-check_header_guard "include/vec.h" "_VEC_H"
-check_header_guard "include/geom.h" "_GEOM_H"
-check_header_guard "include/camera.h" "_CAMERA_H"
-
-# Test 4: Check scene file format
-echo ""
-echo "Test 4: Validating scene file format..."
-
-check_scene_file() {
-    FILE=$1
-    if [ -f "$FILE" ]; then
-        if grep -q "^camera " "$FILE" && grep -q "^size " "$FILE" && grep -q "^sphere " "$FILE"; then
-            echo "  ✓ $FILE has valid format"
-            ((PASS++))
-        else
-            echo "  ✗ $FILE has invalid format"
-            ((FAIL++))
-        fi
-    else
-        echo "  ✗ $FILE not found"
-        ((FAIL++))
-    fi
-}
-
-check_scene_file "assets/scenes/cornell.scn"
-check_scene_file "assets/scenes/simple.scn"
-
-# Test 5: Check for common code issues
-echo ""
-echo "Test 5: Checking for common code issues..."
-
-# Check for absolute include paths which would be problematic
-PROBLEM_INCLUDES=$(grep -r "#include \"/" src/ include/ 2>/dev/null | wc -l)
-if [ "$PROBLEM_INCLUDES" -gt 0 ]; then
-    echo "  ⚠ Warning: Found $PROBLEM_INCLUDES absolute include paths"
+echo "Includes"
+if grep -rnE '#include "(/|\.\./)' src tests >/dev/null; then
+    fail "absolute or ../ include paths found"
 else
-    echo "  ✓ No problematic include paths found"
-    ((PASS++))
+    pass "includes are relative to src/"
 fi
 
-# Test 6: Verify Makefile targets
-echo ""
-echo "Test 6: Verifying Makefile..."
+echo "Makefile targets"
+for target in all cpu metal cuda test clean; do
+    grep -qE "^${target}:" Makefile && pass "$target" || fail "missing target $target"
+done
 
-if grep -q "^smallptCPU:" Makefile; then
-    echo "  ✓ Makefile has smallptCPU target"
-    ((PASS++))
-else
-    echo "  ✗ Makefile missing smallptCPU target"
-    ((FAIL++))
-fi
-
-if grep -q "^clean:" Makefile; then
-    echo "  ✓ Makefile has clean target"
-    ((PASS++))
-else
-    echo "  ✗ Makefile missing clean target"
-    ((FAIL++))
-fi
-
-# Summary
-echo ""
-echo "====================================="
-echo "Test Summary"
-echo "====================================="
-echo "Passed: $PASS"
-echo "Failed: $FAIL"
-echo ""
-
-if [ $FAIL -eq 0 ]; then
-    echo "✓ All tests passed!"
-    exit 0
-else
-    echo "✗ Some tests failed."
-    exit 1
-fi
+echo
+echo "Passed: $PASS  Failed: $FAIL"
+[ "$FAIL" -eq 0 ]
