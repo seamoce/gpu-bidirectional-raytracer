@@ -257,7 +257,7 @@ __global__ void RadianceLightTracingKernel(
 			Ray eyeray;
 			float t;
 			eyeray.o=camera.orig;
-			vsub(eyeray.d, hitPoint, camera.orig);
+			vsub(eyeray.d, hit_point, camera.orig);
 			const float len = sqrt(vdot(eyeray.d, eyeray.d));
 			vsmul(eyeray.d, 1.f / len, eyeray.d);
 			IntersectDevice(spheres, sphereCount, &eyeray, &t, &id2);
@@ -276,16 +276,16 @@ __global__ void RadianceLightTracingKernel(
 		// Removed Russian Roulette in order to improve execution on SIMT
 		float t; /* distance to intersection */
 		unsigned int id = 0; /* id of intersected object */
-		if (!IntersectDevice(spheres, sphereCount, &currentRay, &t, &id)) {
+		if (!IntersectDevice(spheres, sphereCount, &current_ray, &t, &id)) {
 			Vec nor;
-			vsub(nor, currentRay.o,inilight.p);
-			vsmul(nor,-1./inilight.rad,nor);
+			vsub(nor, current_ray.o,ini_light.p);
+			vsmul(nor,-1./ini_light.rad,nor);
 			depth_index = depth*LIGHT_POINTS+ind;
-		    dev_lp[depth_index].hp.x = currentRay.o.x;
-		    dev_lp[depth_index].hp.y = currentRay.o.y;
-		    dev_lp[depth_index].hp.z = currentRay.o.z;
+		    dev_lp[depth_index].hp.x = current_ray.o.x;
+		    dev_lp[depth_index].hp.y = current_ray.o.y;
+		    dev_lp[depth_index].hp.z = current_ray.o.z;
             Vec inilight_va;
-            vsmul(inilight_va,1./2,inilight.e);
+            vsmul(inilight_va,1./2,ini_light.e);
 		    dev_lp[depth_index].rad = inilight_va;
 		    dev_lp[depth_index].nl= nor;
 			
@@ -297,13 +297,13 @@ __global__ void RadianceLightTracingKernel(
 			return ;
 		}
 
-		vsmul(hitPoint, t, currentRay.d);
-		vadd(hitPoint, currentRay.o, hitPoint);
+		vsmul(hit_point, t, current_ray.d);
+		vadd(hit_point, current_ray.o, hit_point);
 
-		vsub(normal, hitPoint, obj->p);
+		vsub(normal, hit_point, obj->p);
 		vnorm(normal);
 
-		const float dp = vdot(normal, currentRay.d);
+		const float dp = vdot(normal, current_ray.d);
 
 		Vec nl;
 		// SIMT optimization
@@ -320,7 +320,7 @@ __global__ void RadianceLightTracingKernel(
 			// unsigned int id2;
 			// Ray eyeray;
 			// eyeray.o=camera.orig;
-			// vsub(eyeray.d, hitPoint, camera.orig);
+			// vsub(eyeray.d, hit_point, camera.orig);
 			// const float len = sqrt(vdot(eyeray.d, eyeray.d));
 			// vsmul(eyeray.d, 1.f / len, eyeray.d);
 			// Intersect_dev(spheres, sphereCount, &eyeray, &t, &id2);
@@ -330,9 +330,9 @@ __global__ void RadianceLightTracingKernel(
                 if(depth < DEPTH){
 					depth_index = depth*LIGHT_POINTS+ind;
 					// depth_index = row*DEPTH + depth;
-				    dev_lp[depth_index].hp.x = hitPoint.x;
-				    dev_lp[depth_index].hp.y = hitPoint.y;
-				    dev_lp[depth_index].hp.z = hitPoint.z;
+				    dev_lp[depth_index].hp.x = hit_point.x;
+				    dev_lp[depth_index].hp.y = hit_point.y;
+				    dev_lp[depth_index].hp.z = hit_point.z;
 				    dev_lp[depth_index].rad = throughput;
 				    dev_lp[depth_index].nl= nl;
 
@@ -347,7 +347,7 @@ __global__ void RadianceLightTracingKernel(
 				else { break;}
                                       
                    
-                   //cuPrintf("x=%.3f y=%.3f z=%.3f \n",hitPoint.x,hitPoint.y,hitPoint.z);
+                   //cuPrintf("x=%.3f y=%.3f z=%.3f \n",hit_point.x,hit_point.y,hit_point.z);
                    
 			//}
 
@@ -379,33 +379,33 @@ __global__ void RadianceLightTracingKernel(
 			vsmul(w, sqrt(1 - r2), w);
 			vadd(newDir, newDir, w);
 
-			currentRay.o = hitPoint;
-			currentRay.d = newDir;
+			current_ray.o = hit_point;
+			current_ray.d = newDir;
 
 		} else if (obj->refl == SPEC) { /* Ideal SPECULAR reflection */
 
 			Vec newDir;
-			vsmul(newDir,  2.f * vdot(normal, currentRay.d), normal);
-			vsub(newDir, currentRay.d, newDir);
+			vsmul(newDir,  2.f * vdot(normal, current_ray.d), normal);
+			vsub(newDir, current_ray.d, newDir);
 
 			VecMultiply(&throughput, obj->c);
 			// if ()
 				// flag1=true;
 
-			rinit(currentRay, hitPoint, newDir);
+			rinit(current_ray, hit_point, newDir);
 		} else {
 
 			Vec newDir;
-			vsmul(newDir,  2.f * vdot(normal, currentRay.d), normal);
-			vsub(newDir, currentRay.d, newDir);
+			vsmul(newDir,  2.f * vdot(normal, current_ray.d), normal);
+			vsub(newDir, current_ray.d, newDir);
 
-			Ray reflRay; rinit(reflRay, hitPoint, newDir); /* Ideal dielectric REFRACTION */
+			Ray reflRay; rinit(reflRay, hit_point, newDir); /* Ideal dielectric REFRACTION */
 			int into = (vdot(normal, nl) > 0); /* Ray from outside going in? */
 
 			float nc = 1.f;
 			float nt = 1.5f;
 			float nnt = into ? nc / nt : nt / nc;
-			float ddn = vdot(currentRay.d, nl);
+			float ddn = vdot(current_ray.d, nl);
 			float cos2t = 1.f - nnt * nnt * (1.f - ddn * ddn);
 
 			if (cos2t < 0.f)  { /* Total internal reflection */
@@ -414,14 +414,14 @@ __global__ void RadianceLightTracingKernel(
 				// if ()
 					// flag1=true;
 
-				rassign(currentRay, reflRay);
+				rassign(current_ray, reflRay);
 			} else {
 
 				float kk = (into ? 1 : -1) * (ddn * nnt + sqrt(cos2t));
 				Vec nkk;
 				vsmul(nkk, kk, normal);
 				Vec transDir;
-				vsmul(transDir, nnt, currentRay.d);
+				vsmul(transDir, nnt, current_ray.d);
 				vsub(transDir, transDir, nkk);
 				vnorm(transDir);
 
@@ -440,12 +440,12 @@ __global__ void RadianceLightTracingKernel(
 					if (VecScalarMultiply(&throughput, RP) || VecMultiply(&throughput, obj->c))
 						flag1=true;
 
-					rassign(currentRay, reflRay);
+					rassign(current_ray, reflRay);
 				} else {
 					if (VecScalarMultiply(&throughput, TP) || VecMultiply(&throughput, obj->c))
 						flag1=true;
 
-					rinit(currentRay, hitPoint, transDir);
+					rinit(current_ray, hit_point, transDir);
 				}
 			}
 		}
@@ -667,7 +667,7 @@ __global__ void RadiancePathTracingKernel(
 					/* Direct lighting component */
 		
 					Vec Ld;
-					SampleLightsDevice(spheres, sphereCount, d_Rand, &hitPoint, &nl, &Ld, pC,j+2,dev_lp,vlp_index);
+					SampleLightsDevice(spheres, sphereCount, d_Rand, &hitPoint, &nl, &Ld, rand_count,j+2,dev_lp,vlp_index);
 					vmul(Ld, throughput, Ld);
 					vadd(rad, rad, Ld);
 		

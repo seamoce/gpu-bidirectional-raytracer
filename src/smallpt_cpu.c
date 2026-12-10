@@ -425,7 +425,7 @@ int main(int argc, char *argv[]) {
             cudaGetErrorString(error));
     }
 
-    createPBO(&pbo);
+    CreatePBO(&pbo);
     createTexture(&textureID,width,height);
     CUT_CHECK_ERROR_GL();
 
