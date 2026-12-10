@@ -15,7 +15,7 @@ SmallptGPU-v1.6
 *.tgz
 preprocessed_rendering_kernel.cl
 a.out
-core
+/core
 
 # IDE and editor files
 .vscode/
@@ -31,3 +31,6 @@ core
 
 # CodeQL analysis
 _codeql_detected_source_root
+
+# Build output
+build/

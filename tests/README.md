@@ -1,64 +1,36 @@
 # Tests
 
-This directory contains tests for the GPU Bidirectional Ray Tracer project.
-
-## Running Tests
-
-To run all validation tests:
+## Unit tests
 
 ```bash
-./tests/run_tests.sh
+make test                 # build and run everything
+./build/unit_tests rng    # only tests/suites whose name contains "rng"
 ```
 
-## Test Suite
+`tests/unit/` uses a tiny header-only harness (`test_framework.h`, no dependencies):
 
-### Current Tests
-
-1. **Source File Verification**: Checks that all required source files exist
-2. **Asset File Verification**: Verifies asset files are present
-3. **Header Guard Verification**: Ensures header files have proper include guards
-4. **Scene File Format Validation**: Validates scene file structure
-5. **Code Quality Checks**: Basic code quality and include path verification
-6. **Makefile Verification**: Checks that required build targets exist
-
-### Test Results
-
-All tests should pass in a properly configured repository. If any tests fail, check:
-
-- All files are in the correct directories
-- No files were accidentally deleted
-- File permissions are correct
-
-## Future Test Additions
-
-Since this is a GPU-accelerated graphics application, comprehensive automated testing requires:
-
-1. **GPU Environment**: Tests need access to CUDA-capable GPU
-2. **Build Tests**: Verify compilation succeeds
-3. **Render Tests**: Compare rendered output against reference images
-4. **Performance Tests**: Benchmark rendering performance
-5. **Unit Tests**: Test individual functions in isolation
-
-### Adding New Tests
-
-To add new tests, edit `run_tests.sh` and follow the existing pattern:
-
-```bash
-echo ""
-echo "Test N: Description..."
-
-# Your test logic here
-if [ condition ]; then
-    echo "  ✓ Test passed"
-    ((PASS++))
-else
-    echo "  ✗ Test failed"
-    ((FAIL++))
-fi
+```c
+TEST(sphere_intersect_hit_from_outside)
+{
+	EXPECT_NEAR(4.f, rt_sphere_intersect(s, r), 1e-5);
+}
+const TestSuite geometry_suite = TEST_SUITE("rt_geometry", TEST_CASE(sphere_intersect_hit_from_outside));
 ```
 
-## Notes
+New suites are registered in `test_main.c`.
 
-- These tests are validation tests that don't require GPU execution
-- For full functionality testing, manual testing with a CUDA-capable GPU is required
-- Tests are designed to be fast and suitable for CI/CD pipelines
+| File | Covers |
+|------|--------|
+| `test_math.c` | `rt_vec3`, `rt_rng` (range, moments, determinism), `rt_sampling` (distributions) |
+| `test_geometry.c` | intersection edge cases, reflection, Snell, Fresnel energy conservation, total internal reflection, camera, film |
+| `test_integrator.c` | virtual light generation, light sampling vs. analytic irradiance, occlusion, camera paths |
+| `test_host.c` | scene parser (all bundled scenes + malformed input), camera rig, CLI, PPM writer, CPU renderer determinism and convergence |
+
+The tests run the very code the Metal kernels run (`include/rt/`), so they need no GPU.
+`make test` also compiles those headers as C++14, the language MSL is based on.
+
+## Other checks
+
+- `./tests/run_tests.sh` - repository sanity checks (files, header guards, scene format, Makefile targets).
+- `tests/compare_images.py ref.ppm gpu.ppm [threshold]` - mean per-channel difference between two PPMs;
+  CI uses it to compare the Metal output with the CPU reference at the same seed.
