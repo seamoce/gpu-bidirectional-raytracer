@@ -156,14 +156,14 @@ SceneStatus scene_create_cornell_box(Scene* out)
 	static const char cornell_box[] =
 	    "camera 50 44 176  50 43.957388 175\n"
 	    "size 9\n"
-	    "sphere 10000  10001 40.8 81.6   0 0 0  0.75 0.25 0.25  0\n" /* left   */
-	    "sphere 10000  -9901 40.8 81.6   0 0 0  0.25 0.25 0.75  0\n" /* right  */
-	    "sphere 10000  50 40.8 10000     0 0 0  0.75 0.75 0.75  0\n" /* back   */
-	    "sphere 10000  50 40.8 -9730     0 0 0  0 0 0           0\n" /* front  */
-	    "sphere 10000  50 10000 81.6     0 0 0  0.75 0.75 0.75  0\n" /* bottom */
-	    "sphere 10000  50 -9918.4 81.6   0 0 0  0.75 0.75 0.75  0\n" /* top    */
-	    "sphere 16.5   27 16.5 47        0 0 0  0.9 0.9 0.9     1\n" /* mirror */
-	    "sphere 16.5   73 16.5 78        0 0 0  0.9 0.9 0.9     2\n" /* glass  */
+	    "sphere 10000  10001 40.8 81.6   0 0 0  0.75 0.25 0.25  0\n"  /* left   */
+	    "sphere 10000  -9901 40.8 81.6   0 0 0  0.25 0.25 0.75  0\n"  /* right  */
+	    "sphere 10000  50 40.8 10000     0 0 0  0.75 0.75 0.75  0\n"  /* back   */
+	    "sphere 10000  50 40.8 -9730     0 0 0  0 0 0           0\n"  /* front  */
+	    "sphere 10000  50 10000 81.6     0 0 0  0.75 0.75 0.75  0\n"  /* bottom */
+	    "sphere 10000  50 -9918.4 81.6   0 0 0  0.75 0.75 0.75  0\n"  /* top    */
+	    "sphere 16.5   27 16.5 47        0 0 0  0.9 0.9 0.9     1\n"  /* mirror */
+	    "sphere 16.5   73 16.5 78        0 0 0  0.9 0.9 0.9     2\n"  /* glass  */
 	    "sphere 7      50 66.6 81.6   12 12 12  0 0 0           2\n"; /* light */
 	return scene_parse(cornell_box, out, NULL, 0);
 }

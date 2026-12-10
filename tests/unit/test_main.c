@@ -20,9 +20,19 @@ extern const TestSuite cpu_renderer_suite;
 int main(int argc, char** argv)
 {
 	const TestSuite* suites[] = {
-	    &vec3_suite, &rng_suite, &geometry_suite, &sampling_suite, &scattering_suite,
-	    &camera_suite, &film_suite, &integrator_suite, &scene_suite, &camera_rig_suite,
-	    &cli_options_suite, &image_io_suite, &cpu_renderer_suite,
+	    &vec3_suite,
+	    &rng_suite,
+	    &geometry_suite,
+	    &sampling_suite,
+	    &scattering_suite,
+	    &camera_suite,
+	    &film_suite,
+	    &integrator_suite,
+	    &scene_suite,
+	    &camera_rig_suite,
+	    &cli_options_suite,
+	    &image_io_suite,
+	    &cpu_renderer_suite,
 	};
 	const char* filter = argc > 1 ? argv[1] : NULL; /* optional substring filter */
 

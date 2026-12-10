@@ -124,15 +124,15 @@ TEST(cosine_hemisphere_samples_follow_cosine_law)
 }
 
 const TestSuite vec3_suite = TEST_SUITE("rt_vec3",
-    TEST_CASE(vec3_arithmetic),
-    TEST_CASE(vec3_cross_is_right_handed_and_orthogonal),
-    TEST_CASE(vec3_normalize_and_predicates));
+                                        TEST_CASE(vec3_arithmetic),
+                                        TEST_CASE(vec3_cross_is_right_handed_and_orthogonal),
+                                        TEST_CASE(vec3_normalize_and_predicates));
 
 const TestSuite rng_suite = TEST_SUITE("rt_rng",
-    TEST_CASE(rng_floats_are_in_unit_interval_with_correct_moments),
-    TEST_CASE(rng_is_deterministic_and_streams_differ),
-    TEST_CASE(rng_index_covers_range));
+                                       TEST_CASE(rng_floats_are_in_unit_interval_with_correct_moments),
+                                       TEST_CASE(rng_is_deterministic_and_streams_differ),
+                                       TEST_CASE(rng_index_covers_range));
 
 const TestSuite sampling_suite = TEST_SUITE("rt_sampling",
-    TEST_CASE(uniform_sphere_samples_are_unit_and_centered),
-    TEST_CASE(cosine_hemisphere_samples_follow_cosine_law));
+                                            TEST_CASE(uniform_sphere_samples_are_unit_and_centered),
+                                            TEST_CASE(cosine_hemisphere_samples_follow_cosine_law));

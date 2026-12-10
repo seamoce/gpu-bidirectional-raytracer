@@ -53,7 +53,10 @@ RT_FUNC RtVec3 rt_ray_at(RtRay ray, float distance)
 	return rt_vec3_add_scaled(ray.origin, ray.direction, distance);
 }
 
-RT_FUNC bool rt_sphere_is_emitter(RtSphere sphere) { return !rt_vec3_is_zero(sphere.emission); }
+RT_FUNC bool rt_sphere_is_emitter(RtSphere sphere)
+{
+	return !rt_vec3_is_zero(sphere.emission);
+}
 
 /*
  * Distance along the ray to the nearest intersection beyond RT_RAY_EPSILON,

@@ -174,8 +174,8 @@ TEST(camera_rays_map_film_corners)
 	EXPECT_VEC3_NEAR(rt_vec3(0.f, 0.f, -1.f), center.direction, 1e-6);
 
 	RtRay top_left = rt_camera_generate_ray(cam, 0.f, 0.f);
-	EXPECT_TRUE(top_left.direction.x < 0.f); /* left  */
-	EXPECT_TRUE(top_left.direction.y > 0.f); /* top: row 0 is the top row */
+	EXPECT_TRUE(top_left.direction.x < 0.f);                               /* left  */
+	EXPECT_TRUE(top_left.direction.y > 0.f);                               /* top: row 0 is the top row */
 	EXPECT_NEAR(-1.f, top_left.direction.x / -top_left.direction.z, 1e-5); /* tan_x = 2 * 0.5 */
 	EXPECT_NEAR(0.5f, top_left.direction.y / -top_left.direction.z, 1e-5);
 }
@@ -207,26 +207,26 @@ TEST(film_accumulation_averages_and_rejects_nan)
 }
 
 const TestSuite geometry_suite = TEST_SUITE("rt_geometry",
-    TEST_CASE(sphere_intersect_hit_from_outside),
-    TEST_CASE(sphere_intersect_miss_and_behind),
-    TEST_CASE(sphere_intersect_from_inside_returns_far_side),
-    TEST_CASE(sphere_intersect_ignores_hits_closer_than_epsilon),
-    TEST_CASE(scene_intersect_returns_nearest_sphere),
-    TEST_CASE(scene_occluded_respects_distance_and_emitters));
+                                            TEST_CASE(sphere_intersect_hit_from_outside),
+                                            TEST_CASE(sphere_intersect_miss_and_behind),
+                                            TEST_CASE(sphere_intersect_from_inside_returns_far_side),
+                                            TEST_CASE(sphere_intersect_ignores_hits_closer_than_epsilon),
+                                            TEST_CASE(scene_intersect_returns_nearest_sphere),
+                                            TEST_CASE(scene_occluded_respects_distance_and_emitters));
 
 const TestSuite scattering_suite = TEST_SUITE("rt_scattering",
-    TEST_CASE(reflect_mirrors_about_normal),
-    TEST_CASE(dielectric_is_energy_conserving_on_average),
-    TEST_CASE(dielectric_refracts_by_snells_law),
-    TEST_CASE(dielectric_total_internal_reflection_from_inside),
-    TEST_CASE(scatter_dispatches_on_material));
+                                              TEST_CASE(reflect_mirrors_about_normal),
+                                              TEST_CASE(dielectric_is_energy_conserving_on_average),
+                                              TEST_CASE(dielectric_refracts_by_snells_law),
+                                              TEST_CASE(dielectric_total_internal_reflection_from_inside),
+                                              TEST_CASE(scatter_dispatches_on_material));
 
 const TestSuite camera_suite = TEST_SUITE("rt_camera",
-    TEST_CASE(camera_frame_is_orthonormal),
-    TEST_CASE(camera_handles_looking_straight_down),
-    TEST_CASE(camera_rays_map_film_corners));
+                                          TEST_CASE(camera_frame_is_orthonormal),
+                                          TEST_CASE(camera_handles_looking_straight_down),
+                                          TEST_CASE(camera_rays_map_film_corners));
 
 const TestSuite film_suite = TEST_SUITE("rt_film",
-    TEST_CASE(film_encode_channel_applies_gamma_and_clamps),
-    TEST_CASE(film_pack_bgra8_byte_order),
-    TEST_CASE(film_accumulation_averages_and_rejects_nan));
+                                        TEST_CASE(film_encode_channel_applies_gamma_and_clamps),
+                                        TEST_CASE(film_pack_bgra8_byte_order),
+                                        TEST_CASE(film_accumulation_averages_and_rejects_nan));

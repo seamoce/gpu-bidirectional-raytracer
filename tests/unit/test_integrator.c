@@ -51,7 +51,7 @@ TEST(light_path_deposits_virtual_light_on_enclosing_diffuse_surface)
 		RtVirtualLight vpl = rt_trace_light_path(spheres, emitters, settings, i, &rng);
 		EXPECT_NEAR(100.f, rt_vec3_length(vpl.position), 1e-2);
 		EXPECT_NEAR(1.f, rt_vec3_length(vpl.normal), 1e-5);
-		EXPECT_TRUE(rt_vec3_dot(vpl.normal, vpl.position) < 0.f); /* faces the inside */
+		EXPECT_TRUE(rt_vec3_dot(vpl.normal, vpl.position) < 0.f);   /* faces the inside */
 		EXPECT_VEC3_NEAR(rt_vec3(1.f, 0.5f, 2.f), vpl.power, 1e-5); /* 8 * 0.25 * color */
 	}
 }
@@ -126,10 +126,10 @@ TEST(camera_path_sees_emitter_through_mirror)
 }
 
 const TestSuite integrator_suite = TEST_SUITE("rt_integrator",
-    TEST_CASE(light_path_without_emitters_yields_no_virtual_light),
-    TEST_CASE(light_path_deposits_virtual_light_on_enclosing_diffuse_surface),
-    TEST_CASE(area_light_estimate_matches_analytic_irradiance),
-    TEST_CASE(area_light_is_blocked_by_occluder_and_ignored_below_horizon),
-    TEST_CASE(virtual_light_contribution_uses_both_cosines),
-    TEST_CASE(camera_path_sees_emitter_directly),
-    TEST_CASE(camera_path_sees_emitter_through_mirror));
+                                              TEST_CASE(light_path_without_emitters_yields_no_virtual_light),
+                                              TEST_CASE(light_path_deposits_virtual_light_on_enclosing_diffuse_surface),
+                                              TEST_CASE(area_light_estimate_matches_analytic_irradiance),
+                                              TEST_CASE(area_light_is_blocked_by_occluder_and_ignored_below_horizon),
+                                              TEST_CASE(virtual_light_contribution_uses_both_cosines),
+                                              TEST_CASE(camera_path_sees_emitter_directly),
+                                              TEST_CASE(camera_path_sees_emitter_through_mirror));

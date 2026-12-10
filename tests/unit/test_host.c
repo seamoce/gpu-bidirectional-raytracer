@@ -115,7 +115,10 @@ TEST(builtin_cornell_box_has_one_light)
 
 /* ------------------------------------------------------------ camera rig */
 
-static float distance_between(RtVec3 a, RtVec3 b) { return rt_vec3_length(rt_vec3_sub(a, b)); }
+static float distance_between(RtVec3 a, RtVec3 b)
+{
+	return rt_vec3_length(rt_vec3_sub(a, b));
+}
 
 TEST(camera_rig_translations_keep_view_direction)
 {
@@ -328,26 +331,26 @@ TEST(cpu_renderer_converges_with_more_samples)
 }
 
 const TestSuite scene_suite = TEST_SUITE("core/scene",
-    TEST_CASE(scene_parses_valid_text),
-    TEST_CASE(scene_rejects_malformed_input),
-    TEST_CASE(scene_reports_missing_file),
-    TEST_CASE(all_bundled_scenes_load),
-    TEST_CASE(builtin_cornell_box_has_one_light));
+                                         TEST_CASE(scene_parses_valid_text),
+                                         TEST_CASE(scene_rejects_malformed_input),
+                                         TEST_CASE(scene_reports_missing_file),
+                                         TEST_CASE(all_bundled_scenes_load),
+                                         TEST_CASE(builtin_cornell_box_has_one_light));
 
 const TestSuite camera_rig_suite = TEST_SUITE("core/camera_rig",
-    TEST_CASE(camera_rig_translations_keep_view_direction),
-    TEST_CASE(camera_rig_yaw_rotates_about_vertical_axis),
-    TEST_CASE(camera_rig_pitch_preserves_distance_and_stops_before_vertical));
+                                              TEST_CASE(camera_rig_translations_keep_view_direction),
+                                              TEST_CASE(camera_rig_yaw_rotates_about_vertical_axis),
+                                              TEST_CASE(camera_rig_pitch_preserves_distance_and_stops_before_vertical));
 
 const TestSuite cli_options_suite = TEST_SUITE("core/cli_options",
-    TEST_CASE(cli_defaults_and_flags),
-    TEST_CASE(cli_accepts_legacy_positional_form),
-    TEST_CASE(cli_rejects_bad_input));
+                                               TEST_CASE(cli_defaults_and_flags),
+                                               TEST_CASE(cli_accepts_legacy_positional_form),
+                                               TEST_CASE(cli_rejects_bad_input));
 
 const TestSuite image_io_suite = TEST_SUITE("core/image_io",
-    TEST_CASE(ppm_writer_emits_header_and_rgb));
+                                            TEST_CASE(ppm_writer_emits_header_and_rgb));
 
 const TestSuite cpu_renderer_suite = TEST_SUITE("cpu/cpu_renderer",
-    TEST_CASE(cpu_renderer_is_deterministic_for_a_seed),
-    TEST_CASE(cpu_renderer_produces_finite_plausible_image),
-    TEST_CASE(cpu_renderer_converges_with_more_samples));
+                                                TEST_CASE(cpu_renderer_is_deterministic_for_a_seed),
+                                                TEST_CASE(cpu_renderer_produces_finite_plausible_image),
+                                                TEST_CASE(cpu_renderer_converges_with_more_samples));
