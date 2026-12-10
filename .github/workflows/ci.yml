@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: make test
+      - name: Repository checks
+        run: ./tests/run_tests.sh
+      - name: Reference render
+        run: |
+          make ref
+          ./build/smallpt_ref --width 160 --height 120 --spp 16 -o reference.ppm
+
+  macos-metal:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unit tests
+        run: make test
+      - name: Build Metal renderer
+        run: make metal
+      - name: Compile shaders with Apple's offline Metal compiler
+        run: make metal-shaders
+      - name: CPU reference image
+        run: |
+          make ref
+          ./build/smallpt_ref --width 160 --height 120 --spp 16 -o reference.ppm
+      # Hosted runners are VMs; a usable GPU is not guaranteed, so this is informative.
+      - name: Headless Metal render vs CPU reference
+        continue-on-error: true
+        run: |
+          ./build/smallpt_metal --headless --width 160 --height 120 --spp 16 -o metal.ppm
+          python3 tests/compare_images.py reference.ppm metal.ppm 3.0
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: renders
+          path: "*.ppm"
+          if-no-files-found: ignore
