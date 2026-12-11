@@ -12,7 +12,7 @@ RenderConfig render_config_default(void)
 	return config;
 }
 
-RtRenderSettings render_config_to_settings(const RenderConfig* config, uint32_t sphere_count,
+RtRenderSettings render_config_to_settings(const RenderConfig* config, uint32_t primitive_count,
                                            uint32_t emitter_count, uint32_t frame_index)
 {
 	RtRenderSettings s;
@@ -20,7 +20,7 @@ RtRenderSettings render_config_to_settings(const RenderConfig* config, uint32_t 
 	s.height = config->height;
 	s.frame_index = frame_index;
 	s.seed = config->seed;
-	s.sphere_count = sphere_count;
+	s.primitive_count = primitive_count;
 	s.emitter_count = emitter_count;
 	s.virtual_light_count = config->virtual_light_count;
 	s.max_camera_depth = config->max_camera_depth;

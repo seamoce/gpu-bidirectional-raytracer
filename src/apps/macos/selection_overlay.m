@@ -50,13 +50,13 @@ static void Dispatch(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipeline
 - (BOOL)encodeIn:(id<MTLCommandBuffer>)commandBuffer
           tracer:(MetalPathTracer*)tracer
           camera:(RtCamera)camera
-     sphereCount:(uint32_t)sphereCount
+  primitiveCount:(uint32_t)primitiveCount
         selected:(uint32_t)selected
      destination:(id<MTLTexture>)destination
 {
-	if (selected >= sphereCount)
+	if (selected >= primitiveCount)
 		return NO;
-	uint32_t settings[4] = {tracer.width, tracer.height, sphereCount, selected};
+	uint32_t settings[4] = {tracer.width, tracer.height, primitiveCount, selected};
 	NSUInteger bytes = (NSUInteger)tracer.width * tracer.height;
 	if (_mask.length != bytes)
 	{
@@ -67,7 +67,7 @@ static void Dispatch(id<MTLComputeCommandEncoder> encoder, id<MTLComputePipeline
 		return NO;
 
 	/* Recapture visibility only when the camera, scene, resolution, or selection changes. */
-	id<MTLBuffer> scene = tracer.sphereBuffer;
+	id<MTLBuffer> scene = tracer.primitiveBuffer;
 	if (scene != _lastScene || memcmp(&_lastCamera, &camera, sizeof(camera)) ||
 	    memcmp(_lastSettings, settings, sizeof(settings)))
 	{

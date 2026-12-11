@@ -140,8 +140,8 @@ static ViewerHUD* MakeControlsHUD(void)
 		@[@"Move camera", @"W A S D · R F"],
 		@[@"Explore / render", @"⌘E"],
 		@[@"Select object", @"Click"],
-		@[@"Selection mode", @"Tap Control / Tab"],
-		@[@"Move object in this mode", @"Drag"],
+		@[@"Move selection", @"Drag a corner X/Y/Z handle"],
+		@[@"Drag objects directly", @"Tap Control / Tab first"],
 		@[@"Browse in selection mode", @"Arrow keys"],
 		@[@"All controls", @"H"],
 	];
@@ -269,12 +269,22 @@ static ViewerHUD* MakeControlsHUD(void)
 	]];
 	[self updateAspect];
 
+	NSView* gizmo = _canvas.translationGizmoOverlay;
+	gizmo.translatesAutoresizingMaskIntoConstraints = NO;
+	[_stage addSubview:gizmo positioned:NSWindowAbove relativeTo:_canvas];
+	[NSLayoutConstraint activateConstraints:@[
+		[gizmo.leadingAnchor constraintEqualToAnchor:_canvas.leadingAnchor],
+		[gizmo.trailingAnchor constraintEqualToAnchor:_canvas.trailingAnchor],
+		[gizmo.topAnchor constraintEqualToAnchor:_canvas.topAnchor],
+		[gizmo.bottomAnchor constraintEqualToAnchor:_canvas.bottomAnchor],
+	]];
+
 	_hudLabel = [NSTextField labelWithString:@""];
 	_hud = [[ViewerHUD alloc] initWithContent:_hudLabel verticalPadding:8];
-	[_stage addSubview:_hud positioned:NSWindowAbove relativeTo:_canvas];
+	[_stage addSubview:_hud positioned:NSWindowAbove relativeTo:gizmo];
 	_controlsHUD = MakeControlsHUD();
 	_controlsHUD.hidden = [NSUserDefaults.standardUserDefaults boolForKey:@"BDPTControlsHUDHidden"];
-	[_stage addSubview:_controlsHUD positioned:NSWindowAbove relativeTo:_canvas];
+	[_stage addSubview:_controlsHUD positioned:NSWindowAbove relativeTo:gizmo];
 	[self buildSelectionHUD];
 	[NSLayoutConstraint activateConstraints:@[
 		[_hud.leadingAnchor constraintEqualToAnchor:_stage.leadingAnchor constant:16],
@@ -301,7 +311,7 @@ static ViewerHUD* MakeControlsHUD(void)
 	labels.spacing = 4;
 	_selectionHUD = [[ViewerHUD alloc] initWithContent:labels verticalPadding:11];
 	_selectionHUD.hidden = YES;
-	[_stage addSubview:_selectionHUD positioned:NSWindowAbove relativeTo:_canvas];
+	[_stage addSubview:_selectionHUD positioned:NSWindowAbove relativeTo:_canvas.translationGizmoOverlay];
 	[NSLayoutConstraint activateConstraints:@[
 		[_selectionHUD.leadingAnchor constraintEqualToAnchor:_stage.leadingAnchor constant:16],
 		[_selectionHUD.topAnchor constraintEqualToAnchor:_stage.topAnchor constant:16],

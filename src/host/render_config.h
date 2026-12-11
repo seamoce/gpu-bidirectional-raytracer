@@ -25,7 +25,7 @@ typedef struct RenderConfig
 
 RenderConfig render_config_default(void);
 
-RtRenderSettings render_config_to_settings(const RenderConfig* config, uint32_t sphere_count,
+RtRenderSettings render_config_to_settings(const RenderConfig* config, uint32_t primitive_count,
                                            uint32_t emitter_count, uint32_t frame_index);
 
 #ifdef __cplusplus

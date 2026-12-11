@@ -1,5 +1,5 @@
 /*
- * scene.h - the scene model on the host: spheres + initial camera.
+ * scene.h - the scene model on the host: primitives + initial camera.
  * Building scenes (files, built-ins) lives in scene_loader.h.
  * Knows nothing about rendering backends.
  */
@@ -16,15 +16,15 @@ extern "C" {
 
 typedef struct Scene
 {
-	RtSphere* spheres; /* owned, release with scene_destroy() */
-	uint32_t sphere_count;
+	RtPrimitive* primitives; /* owned, release with scene_destroy() */
+	uint32_t primitive_count;
 	RtVec3 camera_origin;
 	RtVec3 camera_target;
 } Scene;
 
 void scene_destroy(Scene* scene);
 
-/* Writes the indices of light-emitting spheres; returns how many there are. */
+/* Writes the indices of light-emitting primitives; returns how many there are. */
 uint32_t scene_collect_emitters(const Scene* scene, uint32_t* indices, uint32_t capacity);
 
 #ifdef __cplusplus

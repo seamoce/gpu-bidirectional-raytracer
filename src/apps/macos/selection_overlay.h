@@ -11,7 +11,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (BOOL)encodeIn:(id<MTLCommandBuffer>)commandBuffer
           tracer:(MetalPathTracer*)tracer
           camera:(RtCamera)camera
-     sphereCount:(uint32_t)sphereCount
+  primitiveCount:(uint32_t)primitiveCount
         selected:(uint32_t)selected
      destination:(id<MTLTexture>)destination;
 - (void)invalidate;

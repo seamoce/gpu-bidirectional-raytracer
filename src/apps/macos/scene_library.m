@@ -7,6 +7,8 @@ static const struct
 	const char* summary;
 } kScenePresets[] = {
 	{"cornell.scn", "Cornell Box", "Colored walls, a mirror sphere, and a glass sphere."},
+	{"cornell_quads.scn", "Flat Cornell", "A panel light over two blocks, satin copper, and glass."},
+	{"aperture_house.scn", "Aperture House", "A daylit reading room with olive linen, oak slats, and brass."},
 	{"porcelain_orbit.scn", "Porcelain Orbit", "Ivory, glass and terracotta under soft studio lighting."},
 	{"neon_nocturne.scn", "Neon Nocturne", "A dark sculpture lit by cyan and magenta emitters."},
 	{"cornell_2luci.scn", "Two-Light Cornell", "Two emitters inside a Cornell-style room."},

@@ -24,6 +24,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) double renderSeconds;
 @property(nonatomic, readonly, nullable) NSError* renderError;
 @property(nonatomic) BOOL selectionMode;
+/* Place above the canvas with the same bounds; not part of exported pixels. */
+@property(nonatomic, readonly) NSView* translationGizmoOverlay;
 @property(nonatomic, readonly, nullable) NSString* selectedObjectName;
 @property(nonatomic, readonly, nullable) NSString* selectedObjectLocation;
 

@@ -4,6 +4,7 @@
 #include "host/camera_rig.h"
 #include "host/image_writer.h"
 #import "selection_overlay.h"
+#import "translation_gizmo_view.h"
 
 typedef struct ObjectDrag
 {
@@ -12,6 +13,9 @@ typedef struct ObjectDrag
 	RtCamera camera;
 	NSPoint filmStart;
 	float depth;
+	GizmoAxis axis;
+	TranslationGizmo gizmo;
+	GizmoPoint gizmoStart;
 } ObjectDrag;
 
 @interface RenderView () <MTKViewDelegate>
@@ -26,8 +30,10 @@ typedef struct ObjectDrag
 	NSString* _outputPath;
 	CameraRig _rig;
 	MetalSelectionOverlay* _overlay;
+	TranslationGizmoView* _gizmoView;
+	TranslationGizmo _gizmo;
 	id<MTLComputePipelineState> _explorationPipeline;
-	NSUInteger _selectedSphere;
+	NSUInteger _selectedObject;
 	BOOL _previewDirty;
 	BOOL _controlDown;
 	BOOL _controlTapPending;
@@ -54,7 +60,10 @@ typedef struct ObjectDrag
 	_queue = queue;
 	_scene = scene;
 	_outputPath = [outputPath copy];
-	_selectedSphere = NSNotFound;
+	_selectedObject = NSNotFound;
+	_objectDrag.index = NSNotFound;
+	_gizmoView = [[TranslationGizmoView alloc] initWithFrame:NSZeroRect];
+	_gizmoView.hidden = YES;
 	NSError* overlayError = nil;
 	_overlay = [[MetalSelectionOverlay alloc] initWithLibrary:library error:&overlayError];
 	if (!_overlay)
@@ -77,6 +86,22 @@ typedef struct ObjectDrag
 	self.delegate = self;
 	[self resetCamera];
 	return self;
+}
+
+- (NSView*)translationGizmoOverlay
+{
+	return _gizmoView;
+}
+
+- (void)setFrameSize:(NSSize)size
+{
+	NSSize previous = self.frame.size;
+	[super setFrameSize:size];
+	if (_gizmoView && !NSEqualSizes(previous, size))
+	{
+		_objectDrag.index = NSNotFound;
+		[self refreshGizmo];
+	}
 }
 
 - (BOOL)acceptsFirstResponder
@@ -112,9 +137,9 @@ typedef struct ObjectDrag
 	}
 	if (exploring)
 		[self encodeExplorationTo:drawable.texture commandBuffer:commandBuffer];
-	else if (_selectedSphere == NSNotFound ||
+	else if (_selectedObject == NSNotFound ||
 	         ![_overlay encodeIn:commandBuffer tracer:_tracer camera:[self renderCamera]
-	                 sphereCount:_scene->sphere_count selected:(uint32_t)_selectedSphere destination:drawable.texture])
+	              primitiveCount:_scene->primitive_count selected:(uint32_t)_selectedObject destination:drawable.texture])
 		[self blitPreviewTo:drawable.texture commandBuffer:commandBuffer];
 	_previewDirty = NO;
 	[commandBuffer presentDrawable:drawable];
@@ -134,11 +159,11 @@ typedef struct ObjectDrag
 - (void)encodeExplorationTo:(id<MTLTexture>)texture commandBuffer:(id<MTLCommandBuffer>)commandBuffer
 {
 	RtCamera camera = [self renderCamera];
-	uint32_t settings[2] = {_scene->sphere_count, (uint32_t)_selectedSphere};
+	uint32_t settings[2] = {_scene->primitive_count, (uint32_t)_selectedObject};
 	id<MTLComputeCommandEncoder> encoder = [commandBuffer computeCommandEncoder];
 	encoder.label = @"scene exploration";
 	[encoder setComputePipelineState:_explorationPipeline];
-	[encoder setBuffer:_tracer.sphereBuffer offset:0 atIndex:0];
+	[encoder setBuffer:_tracer.primitiveBuffer offset:0 atIndex:0];
 	[encoder setBytes:&camera length:sizeof(camera) atIndex:1];
 	[encoder setBytes:settings length:sizeof(settings) atIndex:2];
 	[encoder setTexture:texture atIndex:0];
@@ -283,6 +308,7 @@ typedef struct ObjectDrag
 	_objectDrag.index = NSNotFound;
 	[_tracer setCamera:[self renderCamera]];
 	[self beginAccumulation];
+	[self refreshGizmo];
 }
 
 - (void)resetCamera
@@ -308,7 +334,7 @@ typedef struct ObjectDrag
 	scene_destroy(_scene);
 	*_scene = *scene;
 	*scene = (Scene){0};
-	_selectedSphere = NSNotFound;
+	_selectedObject = NSNotFound;
 	_selectionMode = NO;
 	[self resetCamera];
 	return YES;
@@ -415,35 +441,54 @@ typedef struct ObjectDrag
 
 /* ----------------------------------------------------------------- selection */
 
+- (void)refreshGizmo
+{
+	RtCamera camera = [self renderCamera];
+	BOOL hasSelection = _selectedObject != NSNotFound;
+	RtVec3 pivot = hasSelection ? rt_primitive_center(_scene->primitives[_selectedObject]) : _rig.target;
+	float focusDepth = rt_vec3_dot(rt_vec3_sub(_rig.target, camera.origin), camera.forward);
+	_gizmo = translation_gizmo_layout(camera, pivot, focusDepth, NSWidth(self.bounds), NSHeight(self.bounds));
+	GizmoAxis active = _objectDrag.index == NSNotFound ? GIZMO_AXIS_NONE : _objectDrag.axis;
+	_gizmoView.alphaValue = hasSelection ? 1 : 0.72;
+	[_gizmoView showLayout:_gizmo activeAxis:active];
+}
+
 - (NSString*)selectedObjectName
 {
-	if (_selectedSphere == NSNotFound)
+	if (_selectedObject == NSNotFound)
 		return nil;
-	RtSphere object = _scene->spheres[_selectedSphere];
-	if (rt_sphere_is_emitter(object))
-		return @"Light source";
-	if (object.material == RT_MATERIAL_SPECULAR)
-		return @"Mirror sphere";
-	if (object.material == RT_MATERIAL_REFRACTIVE || object.material == RT_MATERIAL_LIGHT)
-		return @"Glass sphere";
-	return object.radius >= 1000.f ? @"Diffuse surface" : @"Diffuse sphere";
+	RtPrimitive object = _scene->primitives[_selectedObject];
+	BOOL isQuad = object.shape == RT_SHAPE_QUAD;
+	if (rt_material_is_emitter(object.material))
+		return isQuad ? @"Panel light" : @"Light source";
+	NSString* shape = isQuad ? @"quad" : (object.radius >= 1000.f ? @"surface" : @"sphere");
+	NSString* material = @"Diffuse";
+	switch (object.material.kind)
+	{
+	case RT_MATERIAL_SPECULAR: material = @"Mirror"; break;
+	case RT_MATERIAL_REFRACTIVE:
+	case RT_MATERIAL_LIGHT: material = @"Glass"; break;
+	case RT_MATERIAL_ROUGH_METAL: material = @"Rough metal"; break;
+	}
+	return [NSString stringWithFormat:@"%@ %@", material, shape];
 }
 
 - (NSString*)selectedObjectLocation
 {
-	if (_selectedSphere == NSNotFound)
+	if (_selectedObject == NSNotFound)
 		return nil;
-	RtVec3 center = _scene->spheres[_selectedSphere].position;
+	RtVec3 center = rt_primitive_center(_scene->primitives[_selectedObject]);
 	return [NSString stringWithFormat:@"Center  %.4g, %.4g, %.4g", center.x, center.y, center.z];
 }
 
 - (void)selectObject:(NSUInteger)index
 {
-	if (_selectedSphere == index)
+	if (_selectedObject == index)
 		return;
-	_selectedSphere = index;
+	_selectedObject = index;
 	_objectDrag.index = NSNotFound;
 	[self invalidatePreview];
+	[self refreshGizmo];
 }
 
 - (void)clearSelection
@@ -453,17 +498,19 @@ typedef struct ObjectDrag
 
 - (void)setSelectionMode:(BOOL)selectionMode
 {
-	if (_selectionMode != selectionMode)
-		_objectDrag.index = NSNotFound;
+	if (_selectionMode == selectionMode)
+		return;
+	_objectDrag.index = NSNotFound;
 	_selectionMode = selectionMode;
+	[self refreshGizmo];
 }
 
 - (void)stepSelection:(NSInteger)direction
 {
-	NSUInteger count = _scene->sphere_count;
+	NSUInteger count = _scene->primitive_count;
 	if (!count)
 		return;
-	NSUInteger index = _selectedSphere;
+	NSUInteger index = _selectedObject;
 	if (index == NSNotFound)
 		index = direction < 0 ? count - 1 : 0;
 	else if (direction < 0)
@@ -485,6 +532,32 @@ typedef struct ObjectDrag
 	return YES;
 }
 
+- (GizmoPoint)gizmoPointForFilm:(NSPoint)film
+{
+	return (GizmoPoint){(float)(film.x * NSWidth(self.bounds)), (float)(film.y * NSHeight(self.bounds))};
+}
+
+- (BOOL)beginGizmoDragAtWindowPoint:(NSPoint)windowPoint
+{
+	NSPoint film;
+	if (_selectedObject == NSNotFound || !_gizmo.visible ||
+	    ![self filmPoint:&film forWindowPoint:windowPoint allowOutside:NO])
+		return NO;
+	GizmoPoint point = [self gizmoPointForFilm:film];
+	GizmoAxis axis = translation_gizmo_pick(&_gizmo, point);
+	if (axis == GIZMO_AXIS_NONE)
+		return NO;
+	_objectDrag = (ObjectDrag){
+	    .index = _selectedObject,
+	    .origin = _scene->primitives[_selectedObject].position,
+	    .axis = axis,
+	    .gizmo = _gizmo,
+	    .gizmoStart = point,
+	};
+	[self refreshGizmo];
+	return YES;
+}
+
 - (void)pickObjectAtWindowPoint:(NSPoint)windowPoint beginDrag:(BOOL)beginDrag
 {
 	NSPoint film;
@@ -492,34 +565,42 @@ typedef struct ObjectDrag
 		return;
 	RtCamera camera = [self renderCamera];
 	RtRay ray = rt_camera_generate_ray(camera, (float)film.x, (float)film.y);
-	RtHit hit = rt_scene_intersect(_scene->spheres, _scene->sphere_count, ray);
-	[self selectObject:hit.found ? hit.sphere_index : NSNotFound];
+	RtHit hit = rt_scene_intersect(_scene->primitives, _scene->primitive_count, ray);
+	[self selectObject:hit.found ? hit.primitive_index : NSNotFound];
 	if (beginDrag && hit.found)
 	{
 		_objectDrag = (ObjectDrag){
-		    .index = hit.sphere_index,
-		    .origin = _scene->spheres[hit.sphere_index].position,
+		    .index = hit.primitive_index,
+		    .origin = _scene->primitives[hit.primitive_index].position,
 		    .camera = camera,
 		    .filmStart = film,
 		    .depth = hit.distance * rt_vec3_dot(ray.direction, camera.forward),
+		    .axis = GIZMO_AXIS_NONE,
 		};
 	}
 }
 
 - (void)dragObjectToWindowPoint:(NSPoint)windowPoint
 {
-	if (!self.selectionMode || _objectDrag.index == NSNotFound || _objectDrag.index != _selectedSphere)
+	ObjectDrag drag = _objectDrag;
+	if (drag.index == NSNotFound || drag.index != _selectedObject ||
+	    (drag.axis == GIZMO_AXIS_NONE && !self.selectionMode))
 		return;
 	NSPoint film;
 	if (![self filmPoint:&film forWindowPoint:windowPoint allowOutside:YES])
 		return;
+	if (drag.axis != GIZMO_AXIS_NONE)
+	{
+		RtVec3 offset = translation_gizmo_drag(&drag.gizmo, drag.axis, drag.gizmoStart, [self gizmoPointForFilm:film]);
+		[self setSelectedObjectPosition:rt_vec3_add(drag.origin, offset)];
+		return;
+	}
 	/* Map the pointer onto the camera-facing plane through the grabbed point.
 	 * Use the original position, so repeat events don't add drift. */
-	ObjectDrag drag = _objectDrag;
 	float dx = (float)(film.x - drag.filmStart.x) * (2.f * drag.depth * drag.camera.tan_half_fov_x);
 	float dy = (float)(drag.filmStart.y - film.y) * (2.f * drag.depth * drag.camera.tan_half_fov_y);
 	RtVec3 offset = rt_vec3_add_scaled(rt_vec3_scale(drag.camera.right, dx), drag.camera.up, dy);
-	[self setSelectedSpherePosition:rt_vec3_add(drag.origin, offset)];
+	[self setSelectedObjectPosition:rt_vec3_add(drag.origin, offset)];
 }
 
 /* ----------------------------------------------------------------- input */
@@ -547,6 +628,7 @@ typedef struct ObjectDrag
 	_controlDown = NO;
 	_controlTapPending = NO;
 	_objectDrag.index = NSNotFound;
+	[self refreshGizmo];
 	return [super resignFirstResponder];
 }
 
@@ -558,8 +640,10 @@ typedef struct ObjectDrag
 	_mouseDragged = NO;
 	_mouseDownPoint = event.locationInWindow;
 	_objectDrag.index = NSNotFound;
-	_dragObjects = self.selectionMode && !(event.modifierFlags & NSEventModifierFlagShift);
-	if (_dragObjects)
+	BOOL shift = (event.modifierFlags & NSEventModifierFlagShift) != 0;
+	BOOL grabbedHandle = !shift && [self beginGizmoDragAtWindowPoint:_mouseDownPoint];
+	_dragObjects = grabbedHandle || (!shift && self.selectionMode);
+	if (_dragObjects && !grabbedHandle)
 		[self pickObjectAtWindowPoint:_mouseDownPoint beginDrag:YES];
 }
 
@@ -575,6 +659,7 @@ typedef struct ObjectDrag
 	_mouseDown = NO;
 	_dragObjects = NO;
 	_objectDrag.index = NSNotFound;
+	[self refreshGizmo];
 }
 
 - (void)rightMouseDown:(NSEvent*)event
@@ -638,38 +723,40 @@ typedef struct ObjectDrag
 	[self cameraChanged];
 }
 
-- (void)setSelectedSpherePosition:(RtVec3)position
+- (void)setSelectedObjectPosition:(RtVec3)position
 {
-	if (_selectedSphere == NSNotFound)
+	if (_selectedObject == NSNotFound)
 		return;
-	RtSphere* sphere = &_scene->spheres[_selectedSphere];
-	RtVec3 previous = sphere->position;
+	RtPrimitive* object = &_scene->primitives[_selectedObject];
+	RtVec3 previous = object->position;
 	if (rt_vec3_is_zero(rt_vec3_sub(position, previous)))
 		return;
-	sphere->position = position;
+	object->position = position;
 	NSError* error = nil;
 	if ([_tracer uploadScene:_scene error:&error])
 		[self beginAccumulation];
 	else
 	{
-		sphere->position = previous;
+		object->position = previous;
 		_objectDrag.index = NSNotFound;
-		[self showMessage:@"Cannot Move Sphere" text:error.localizedDescription];
+		[self showMessage:@"Cannot Move Object" text:error.localizedDescription];
 	}
+	[self refreshGizmo];
 }
 
-- (void)moveSelectedSphere:(RtVec3)offset
+- (void)moveSelectedObject:(RtVec3)offset
 {
 	_objectDrag.index = NSNotFound;
-	if (_selectedSphere != NSNotFound)
-		[self setSelectedSpherePosition:rt_vec3_add(_scene->spheres[_selectedSphere].position, offset)];
+	if (_selectedObject != NSNotFound)
+		[self setSelectedObjectPosition:rt_vec3_add(_scene->primitives[_selectedObject].position, offset)];
 }
 
 - (void)showKeyboardShortcuts
 {
 	[self showMessage:@"Scene Controls" text:
 	    @"Click: select an object\nRight-drag or Shift-drag: pan the camera\nScroll: move the camera forward or back\n\n"
-	     "Tap Control or Tab: toggle Selection Mode\nIn Selection Mode, drag an object to move it in the view. Arrows browse objects; W A S D and R F move the selection along scene axes.\n"
+	     "With an object selected, drag a corner X/Y/Z handle to move it along that axis.\n"
+	     "Tap Control or Tab: toggle Selection Mode to drag objects directly. In this mode, arrows browse objects and W A S D / R F move the selection.\n"
 	     "Escape: clear selection and exit Selection Mode\n\n"
 	     "Outside Selection Mode, drag or use the arrows to look around; W A S D and R F move the camera.\n"
 	     "Page Up / Page Down: move the camera target\nSpace: restart render\n"
@@ -679,21 +766,27 @@ typedef struct ObjectDrag
 
 - (BOOL)handleSelectionKey:(unichar)key
 {
-	/* A small sphere needs a finer nudge than a Cornell-sized wall. */
-	const float step = _selectedSphere == NSNotFound ? 0.f :
-	    fminf(0.5f * CAMERA_RIG_MOVE_STEP, 0.15f * _scene->spheres[_selectedSphere].radius);
+	/* Small objects need finer nudges than Cornell-sized walls. */
+	float step = 0.f;
+	if (_selectedObject != NSNotFound)
+	{
+		const RtPrimitive* object = &_scene->primitives[_selectedObject];
+		float size = object->shape == RT_SHAPE_QUAD ?
+		    0.5f * fminf(rt_vec3_length(object->edge_u), rt_vec3_length(object->edge_v)) : object->radius;
+		step = fminf(0.5f * CAMERA_RIG_MOVE_STEP, 0.15f * size);
+	}
 	switch (key)
 	{
 	case NSLeftArrowFunctionKey:
 	case NSUpArrowFunctionKey: [self stepSelection:-1]; return YES;
 	case NSRightArrowFunctionKey:
 	case NSDownArrowFunctionKey: [self stepSelection:+1]; return YES;
-	case 'a': [self moveSelectedSphere:rt_vec3(-step, 0.f, 0.f)]; return YES;
-	case 'd': [self moveSelectedSphere:rt_vec3(step, 0.f, 0.f)]; return YES;
-	case 'w': [self moveSelectedSphere:rt_vec3(0.f, 0.f, -step)]; return YES;
-	case 's': [self moveSelectedSphere:rt_vec3(0.f, 0.f, step)]; return YES;
-	case 'r': [self moveSelectedSphere:rt_vec3(0.f, step, 0.f)]; return YES;
-	case 'f': [self moveSelectedSphere:rt_vec3(0.f, -step, 0.f)]; return YES;
+	case 'a': [self moveSelectedObject:rt_vec3(-step, 0.f, 0.f)]; return YES;
+	case 'd': [self moveSelectedObject:rt_vec3(step, 0.f, 0.f)]; return YES;
+	case 'w': [self moveSelectedObject:rt_vec3(0.f, 0.f, -step)]; return YES;
+	case 's': [self moveSelectedObject:rt_vec3(0.f, 0.f, step)]; return YES;
+	case 'r': [self moveSelectedObject:rt_vec3(0.f, step, 0.f)]; return YES;
+	case 'f': [self moveSelectedObject:rt_vec3(0.f, -step, 0.f)]; return YES;
 	default: return NO;
 	}
 }

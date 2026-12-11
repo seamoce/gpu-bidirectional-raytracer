@@ -20,10 +20,11 @@ images should be close, but GPU and CPU floating-point results need not be ident
 
 - **Bidirectional path tracing**: light paths deposit virtual point lights; camera paths gather them together with direct light from the area lights
 - **One integrator, three backends**: `src/kernel/` compiles unchanged as C, C++, Metal Shading Language and CUDA
-- **Materials**: diffuse, mirror, glass (Fresnel), spherical area lights
+- **Geometry**: spheres and finite quads; either can emit light
+- **Materials**: diffuse, mirror, smooth glass (Fresnel), and rough metal (isotropic GGX)
 - **Interactive Metal app** with an Explore mode, live render settings, a statistics HUD, and PNG export; all backends also render headlessly
 - **Unit tested**: no GPU needed (`make test`)
-- **Scene files**: `.scn` text format, 26 sample scenes
+- **Scene files**: `.scn` text format, 28 sample scenes
 
 ## Project Structure
 
@@ -33,9 +34,9 @@ src/
 │   ├── rt_platform.h      per-language qualifiers, math, types
 │   ├── rt_vec3.h          vector math
 │   ├── rt_rng.h           PCG random streams (per pixel / per frame)
-│   ├── rt_geometry.h      rays, spheres, intersection
+│   ├── rt_geometry.h      ray intersection and surface sampling for spheres and quads
 │   ├── rt_sampling.h      sphere / cosine-hemisphere sampling
-│   ├── rt_scattering.h    diffuse, mirror and glass materials
+│   ├── rt_scattering.h    material sampling and BSDF evaluation
 │   ├── rt_camera.h        pinhole camera
 │   ├── rt_film.h          accumulation, gamma, pixel packing
 │   ├── rt_integrator.h    light pass + camera pass
@@ -44,6 +45,7 @@ src/
 │   ├── scene.c            scene model
 │   ├── scene_loader.c     .scn parser, built-in Cornell box
 │   ├── camera_rig.c       camera movement
+│   ├── translation_gizmo.c  projection, picking and axis-constrained dragging
 │   ├── render_config.c    render parameters -> kernel constants
 │   ├── cli_options.c      command line parsing
 │   └── image_writer.c     PPM output
@@ -90,7 +92,7 @@ make clean
 ```bash
 ./build/bdpt-metal                                    # interactive window, built-in Cornell box
 ./build/bdpt-metal assets/scenes/cornell_glass.scn    # interactive window, scene file
-./build/bdpt-metal --headless --spp 512 -o out.ppm assets/scenes/caustic.scn
+./build/bdpt-metal --headless --width 512 --height 512 --spp 512 -o flat.ppm assets/scenes/cornell_quads.scn
 ./build/bdpt-cuda  --spp 512 -o out.ppm assets/scenes/caustic.scn
 ./build/bdpt-cpu   --spp 64  -o out.ppm assets/scenes/caustic.scn
 ```
@@ -100,7 +102,7 @@ All three accept `--width`, `--height`, `--spp`, `--seed`, `--vpls`, `--depth`, 
 and the example scenes. If running the standalone `bdpt-metal` binary, run it from the repository
 root or set `RT_SOURCE_ROOT` so it can compile the shaders at start-up.
 
-`--light-depth N` caps the number of surface hits on the **light** side, including mirror and glass hits.
+`--light-depth N` caps the number of surface hits on the **light** side, including glossy, mirror and glass hits.
 The default (`1`) keeps the fast one-hit mode. Try `--light-depth 4` to let a light ray continue past
 its first diffuse hit. `--vpls N` is the number of light paths per frame. Each path still takes one
 virtual-light slot: it randomly keeps one diffuse hit and weights it so all its diffuse hits can
@@ -111,8 +113,8 @@ Use a same-seed CPU image to check GPU agreement:
 
 ### Interactive Metal Viewer
 
-**File → Open Scene** opens the Scene Library with seven ready-made scenes, including **Porcelain Orbit**
-and **Neon Nocturne**, framed for the **1280 × 720** image-size preset. Choose **Browse Files…**
+**File → Open Scene** opens the Scene Library, including **Aperture House**, **Flat Cornell**,
+and **Neon Nocturne**. Aperture House is framed for a 16:9 image. Choose **Browse Files…**
 there (or directly under **File**) to load your own `.scn`. **File → Export PNG** saves the current render,
 and **BDPT → About BDPT** links to the project repository. **Render** lets you pause, restart, and pick a light depth or image size. **Image Size** offers presets
 or a custom width and height in pixels. Resizing the window only changes the preview; the finished PNG
@@ -128,11 +130,13 @@ again to resume: if you moved the camera, edited the scene, or changed render se
 zero at the new view; otherwise the previous samples are kept.
 
 - **Click**: select the visible object. Its highlight and label appear in the viewer, not in the export.
-- **Tap Control or Tab**: toggle Selection Mode. **Drag** an object in this mode to move it in the
-  plane of the image. Use **arrows** to browse objects or **W A S D / R F** to move the selection along
-  the scene axes. **Esc** clears the selection and exits the mode. The **Scene** menu has the same
-  selection commands.
-- **Drag** (outside Selection Mode): look around from the current camera position
+- **Corner gizmo**: always shows the projected world axes. Click an object, then drag an **X/Y/Z
+  handle** to move it along that axis. Selection Mode is not required. Axes pointed nearly into the
+  view may be hidden, and the gizmo is never exported.
+- **Tap Control or Tab**: toggle Selection Mode to drag objects directly in the image plane. In this
+  mode, **W A S D / R F** move the selection along the world axes; **arrows** browse objects and **Esc**
+  clears selection and exits. A piece of furniture built from quads is selectable one face at a time.
+- **Drag the scene** (outside Selection Mode): look around from the current camera position
 - **Right-drag or Shift-drag**: pan the camera in either mode
 - **Scroll**: move forward or back
 - **Arrow keys** (outside Selection Mode): rotate the camera
@@ -150,22 +154,36 @@ Scene files (`.scn`) define the camera position and objects in the scene:
 
 ```
 camera <orig_x> <orig_y> <orig_z> <target_x> <target_y> <target_z>
-size <num_spheres>
-sphere <radius> <pos_x> <pos_y> <pos_z> <emit_r> <emit_g> <emit_b> <color_r> <color_g> <color_b> <material>
+size <primitive_count>
+sphere <radius> <center_xyz> <emit_rgb> <color_rgb> <material> [roughness]
+quad   <corner_xyz> <edge_u_xyz> <edge_v_xyz> <emit_rgb> <color_rgb> <material> [roughness]
 ```
+
+Each `xyz` or `rgb` is three space-separated numbers. `size` counts sphere and quad lines together.
+A quad spans `corner` to `corner + edge_u + edge_v`, so the edges don't have to be perpendicular.
+It can be hit from either side. Any primitive with non-zero emission is a light; an emissive quad
+shines only on the side pointed to by `edge_u × edge_v`. As before, the indirect virtual-point-light
+pass is approximate: it records only diffuse bounces and its launch power does not scale with emitter area.
 
 **Material Types**:
 - `0`: Diffuse
-- `1`: Specular (mirror)
-- `2`: Refractive (glass)
-- `3`: Light (rendered like glass; any sphere with non-zero emission is a light)
+- `1`: Perfect mirror
+- `2`: Smooth glass
+- `3`: Legacy light tag (non-emissive objects with this tag behave like glass)
+- `4`: Rough metal. Append a roughness in `(0, 1]`, e.g. `4 0.38`. `color_rgb` is the reflectance at
+  normal incidence, each channel in `[0, 1]`. Lower roughness gives a tighter highlight (the lobe is
+  clamped at `0.1` for stability). Use material type `1` for a perfect mirror. Only material `4`
+  takes the extra roughness field.
 
-Blank lines and lines starting with `#` are ignored. The parser reports the line of the first error.
+Existing sphere scenes need no changes. Blank lines and lines starting with `#` are ignored.
+The parser reports the line of the first error.
 
 ### Sample Scenes
 
 The `assets/scenes/` directory contains various pre-configured scenes:
-- `cornell.scn`: Classic Cornell box
+- `cornell.scn`: Classic Cornell box (sphere geometry)
+- [`cornell_quads.scn`](assets/scenes/cornell_quads.scn): Flat Cornell box with a rectangular ceiling light, two blocks, a satin copper sphere, and glass
+- [`aperture_house.scn`](assets/scenes/aperture_house.scn): Daylit reading room with an olive sofa, oak slats, furniture, and a brass lamp, modeled entirely with quads and spheres
 - `cornell_mirror.scn`: Cornell box with mirror sphere
 - `cornell_glass.scn`: Cornell box with glass sphere
 - `caustic.scn`: Scene demonstrating caustic effects
@@ -242,7 +260,7 @@ Headless output is binary PPM. The Metal viewer also exports PNG directly. To co
   Backends use the same names (`cpu_path_tracer`, `metal_path_tracer`, `cuda_path_tracer`).
 - **Naming (C):** functions `module_verb_object` in `snake_case` (`scene_loader_load_file`, `camera_rig_yaw`);
   kernel functions use the `rt_` prefix, which also avoids clashes with Metal/CUDA built-ins (`dot`, `reflect`);
-  types `PascalCase` (`RtSphere`, `CameraRig`); macros `UPPER_CASE` with a module prefix (`RT_MATERIAL_DIFFUSE`).
+  types `PascalCase` (`RtPrimitive`, `CameraRig`); macros `UPPER_CASE` with a module prefix (`RT_MATERIAL_DIFFUSE`).
   Objective-C follows Cocoa conventions (`MetalPathTracer`, `-encodeFrameToCommandBuffer:`).
 - **Kernel portability:** `src/kernel/` must stay in the common subset of C99, C++14, MSL and CUDA: no compound
   literals, designated initialisers, `double`, recursion, or pointers without `RT_CONSTANT_PTR` / `RT_THREAD_PTR`.

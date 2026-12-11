@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define SCENE_MAX_SPHERES 100000u
+#define SCENE_MAX_PRIMITIVES 100000u
 
 static void set_error(char* error, size_t error_size, const char* format, ...)
 {
@@ -36,25 +36,75 @@ static const char* next_content_line(const char** cursor, int* line_number)
 	return NULL;
 }
 
-static int parse_sphere(const char* line, RtSphere* s)
+static bool vec3_is_finite(RtVec3 v)
 {
-	int material = -1;
+	return RT_ISFINITE(v.x) && RT_ISFINITE(v.y) && RT_ISFINITE(v.z);
+}
+
+static bool has_keyword(const char* line, const char* keyword)
+{
+	size_t length = strlen(keyword);
+	return strncmp(line, keyword, length) == 0 && isspace((unsigned char)line[length]);
+}
+
+static bool parse_primitive(const char* line, RtPrimitive* p)
+{
 	int consumed = 0;
-	int fields = sscanf(line, "sphere %f %f %f %f %f %f %f %f %f %f %d%n",
-	                    &s->radius,
-	                    &s->position.x, &s->position.y, &s->position.z,
-	                    &s->emission.x, &s->emission.y, &s->emission.z,
-	                    &s->color.x, &s->color.y, &s->color.z,
-	                    &material, &consumed);
-	if (fields != 11 || s->radius <= 0.f)
-		return 0;
-	if (material < (int)RT_MATERIAL_DIFFUSE || material > (int)RT_MATERIAL_LIGHT)
-		return 0;
-	for (const char* rest = line + consumed; *rest && *rest != '\n'; ++rest)
+	if (has_keyword(line, "sphere"))
+	{
+		p->shape = RT_SHAPE_SPHERE;
+		if (sscanf(line, "sphere %f %f %f %f%n", &p->radius,
+		           &p->position.x, &p->position.y, &p->position.z, &consumed) != 4 ||
+		    !RT_ISFINITE(p->radius) || p->radius <= 0.f)
+			return false;
+	}
+	else if (has_keyword(line, "quad"))
+	{
+		p->shape = RT_SHAPE_QUAD;
+		if (sscanf(line, "quad %f %f %f %f %f %f %f %f %f%n",
+		           &p->position.x, &p->position.y, &p->position.z,
+		           &p->edge_u.x, &p->edge_u.y, &p->edge_u.z,
+		           &p->edge_v.x, &p->edge_v.y, &p->edge_v.z, &consumed) != 9 ||
+		    !vec3_is_finite(p->edge_u) || !vec3_is_finite(p->edge_v))
+			return false;
+		float area = rt_vec3_length(rt_vec3_cross(p->edge_u, p->edge_v));
+		if (!RT_ISFINITE(area) || area <= 0.f)
+			return false;
+	}
+	else
+		return false;
+
+	RtMaterial* material = &p->material;
+	const char* rest = line + consumed;
+	int kind = -1;
+	if (!vec3_is_finite(p->position) || !isspace((unsigned char)*rest) ||
+	    sscanf(rest, "%f %f %f %f %f %f %d%n",
+	           &material->emission.x, &material->emission.y, &material->emission.z,
+	           &material->color.x, &material->color.y, &material->color.z,
+	           &kind, &consumed) != 7 ||
+	    kind < (int)RT_MATERIAL_DIFFUSE || kind > (int)RT_MATERIAL_ROUGH_METAL ||
+	    !vec3_is_finite(material->emission) || !vec3_is_finite(material->color))
+		return false;
+	rest += consumed;
+	material->kind = (rt_uint)kind;
+	if (material->kind == RT_MATERIAL_ROUGH_METAL)
+	{
+		if (!isspace((unsigned char)*rest) || sscanf(rest, "%f%n", &material->roughness, &consumed) != 1 ||
+		    !RT_ISFINITE(material->roughness) || material->roughness <= 0.f || material->roughness > 1.f ||
+		    material->color.x < 0.f || material->color.y < 0.f || material->color.z < 0.f ||
+		    rt_vec3_max_component(material->color) > 1.f)
+			return false;
+		rest += consumed;
+	}
+
+	/* A record must not consume fields from the next line. */
+	const char* end = strchr(line, '\n');
+	if (end && rest > end)
+		return false;
+	for (; *rest && *rest != '\n'; ++rest)
 		if (!isspace((unsigned char)*rest))
-			return 0; /* trailing garbage */
-	s->material = (rt_uint)material;
-	return 1;
+			return false;
+	return true;
 }
 
 SceneStatus scene_loader_parse(const char* text, Scene* out, char* error, size_t error_size)
@@ -74,43 +124,44 @@ SceneStatus scene_loader_parse(const char* text, Scene* out, char* error, size_t
 
 	unsigned int count = 0;
 	line = next_content_line(&cursor, &line_number);
-	if (!line || sscanf(line, "size %u", &count) != 1 || count == 0 || count > SCENE_MAX_SPHERES)
+	if (!line || sscanf(line, "size %u", &count) != 1 || count == 0 || count > SCENE_MAX_PRIMITIVES)
 	{
-		set_error(error, error_size, "line %d: expected 'size' followed by a sphere count (1..%u)",
-		          line_number, SCENE_MAX_SPHERES);
+		set_error(error, error_size, "line %d: expected 'size' followed by a primitive count (1..%u)",
+		          line_number, SCENE_MAX_PRIMITIVES);
 		return SCENE_ERROR_SYNTAX;
 	}
 
-	RtSphere* spheres = (RtSphere*)calloc(count, sizeof(RtSphere));
-	if (!spheres)
+	RtPrimitive* primitives = (RtPrimitive*)calloc(count, sizeof(RtPrimitive));
+	if (!primitives)
 	{
-		set_error(error, error_size, "out of memory allocating %u spheres", count);
+		set_error(error, error_size, "out of memory allocating %u primitives", count);
 		return SCENE_ERROR_OUT_OF_MEMORY;
 	}
 
 	for (unsigned int i = 0; i < count; ++i)
 	{
 		line = next_content_line(&cursor, &line_number);
-		if (!line || !parse_sphere(line, &spheres[i]))
+		if (!line || !parse_primitive(line, &primitives[i]))
 		{
-			set_error(error, error_size,
-			          line ? "line %d: malformed sphere #%u (need radius>0, 10 numbers, material 0-3)"
-			               : "line %d: file ends after %u of the declared spheres",
-			          line_number, i);
-			free(spheres);
+			if (line)
+				set_error(error, error_size, "line %d: malformed %s #%u (check geometry and material fields)",
+				          line_number, has_keyword(line, "sphere") ? "sphere" : has_keyword(line, "quad") ? "quad" : "primitive", i);
+			else
+				set_error(error, error_size, "line %d: file ends after %u of the declared primitives", line_number, i);
+			free(primitives);
 			return SCENE_ERROR_SYNTAX;
 		}
 	}
 
 	if (next_content_line(&cursor, &line_number))
 	{
-		set_error(error, error_size, "line %d: more spheres than the declared size %u", line_number, count);
-		free(spheres);
+		set_error(error, error_size, "line %d: more primitives than the declared size %u", line_number, count);
+		free(primitives);
 		return SCENE_ERROR_SYNTAX;
 	}
 
-	out->spheres = spheres;
-	out->sphere_count = count;
+	out->primitives = primitives;
+	out->primitive_count = count;
 	return SCENE_OK;
 }
 

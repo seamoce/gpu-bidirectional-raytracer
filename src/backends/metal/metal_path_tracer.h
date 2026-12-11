@@ -26,15 +26,15 @@ NS_ASSUME_NONNULL_BEGIN
 /* width * height BGRA8 pixels, top row first. Shared storage: CPU-readable
  * once the command buffers that wrote it have completed. */
 @property(nonatomic, readonly) id<MTLBuffer> pixelBuffer;
-/* Read-only RtSphere data for interactive tools; replaced when a scene is uploaded. */
-@property(nonatomic, readonly) id<MTLBuffer> sphereBuffer;
+/* Read-only RtPrimitive data for interactive tools; replaced when a scene is uploaded. */
+@property(nonatomic, readonly) id<MTLBuffer> primitiveBuffer;
 
 - (nullable instancetype)initWithDevice:(id<MTLDevice>)device
                                 library:(id<MTLLibrary>)library
                                  config:(RenderConfig)config
                                   error:(NSError* _Nullable* _Nullable)error;
 
-/* Copies the spheres to the GPU and restarts accumulation. Call again after editing the scene. */
+/* Copies the primitives to the GPU and restarts accumulation. Call again after editing the scene. */
 - (BOOL)uploadScene:(const Scene*)scene error:(NSError* _Nullable* _Nullable)error;
 
 /* Changes the view and restarts accumulation. */

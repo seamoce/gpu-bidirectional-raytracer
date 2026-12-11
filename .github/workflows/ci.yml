@@ -17,6 +17,7 @@ jobs:
         run: |
           make cpu
           ./build/bdpt-cpu --width 160 --height 120 --spp 16 -o reference.ppm
+          ./build/bdpt-cpu --width 96 --height 96 --spp 16 -o flat-cornell.ppm assets/scenes/cornell_quads.scn
 
   macos-metal:
     runs-on: macos-latest
@@ -43,6 +44,11 @@ jobs:
           ./build/bdpt-metal --headless --width 32 --height 24 --spp 8 --seed 42 --light-depth 4 \
             -o metal-depth4.ppm assets/scenes/cornell.scn
           python3 tests/tools/compare_images.py reference-depth4.ppm metal-depth4.ppm 3.0
+          ./build/bdpt-cpu --width 96 --height 96 --spp 16 \
+            -o reference-flat.ppm assets/scenes/cornell_quads.scn
+          ./build/bdpt-metal --headless --width 96 --height 96 --spp 16 \
+            -o metal-flat.ppm assets/scenes/cornell_quads.scn
+          python3 tests/tools/compare_images.py reference-flat.ppm metal-flat.ppm 2.0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

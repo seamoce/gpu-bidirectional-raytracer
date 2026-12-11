@@ -23,7 +23,7 @@ TEST(render_config_to_settings_copies_every_field)
 	EXPECT_EQ_INT(128, s.virtual_light_count);
 	EXPECT_EQ_INT(5, s.max_camera_depth);
 	EXPECT_EQ_INT(2, s.max_light_depth);
-	EXPECT_EQ_INT(11, s.sphere_count);
+	EXPECT_EQ_INT(11, s.primitive_count);
 	EXPECT_EQ_INT(3, s.emitter_count);
 	EXPECT_EQ_INT(42, s.frame_index);
 }

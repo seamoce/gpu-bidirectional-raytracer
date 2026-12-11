@@ -71,7 +71,7 @@ static void run_light_pass(CpuPathTracer* r, RtRenderSettings settings)
 	for (int i = 0; i < count; ++i)
 	{
 		RtRng rng = rt_light_path_rng(settings, (rt_uint)i);
-		r->virtual_lights[i] = rt_trace_light_path(r->scene->spheres, r->emitter_indices,
+		r->virtual_lights[i] = rt_trace_light_path(r->scene->primitives, r->emitter_indices,
 		                                           settings, (rt_uint)i, &rng);
 	}
 }
@@ -86,7 +86,7 @@ static void run_camera_pass(CpuPathTracer* r, RtRenderSettings settings)
 		{
 			size_t index = (size_t)y * settings.width + x;
 			RtRng rng = rt_pixel_rng(settings, x, (rt_uint)y);
-			RtVec3 sample = rt_render_pixel_sample(r->scene->spheres, r->virtual_lights,
+			RtVec3 sample = rt_render_pixel_sample(r->scene->primitives, r->virtual_lights,
 			                                       r->camera, settings, x, (rt_uint)y, &rng);
 			RtVec3 sum = rt_film_accumulate(r->accumulation[index], sample, settings.frame_index);
 			r->accumulation[index] = sum;
@@ -97,7 +97,7 @@ static void run_camera_pass(CpuPathTracer* r, RtRenderSettings settings)
 
 void cpu_path_tracer_render_frame(CpuPathTracer* r)
 {
-	RtRenderSettings settings = render_config_to_settings(&r->config, r->scene->sphere_count,
+	RtRenderSettings settings = render_config_to_settings(&r->config, r->scene->primitive_count,
 	                                                      r->emitter_count, r->frame_count);
 	run_light_pass(r, settings);
 	run_camera_pass(r, settings);

@@ -1,0 +1,33 @@
+# Flat Cornell: five room surfaces, one panel light, two blocks, two spheres.
+camera 50 46 264  50 40 104
+size 20
+
+# Left, right, back, floor, ceiling. The front is open to the camera.
+quad 0 0 0    0 82 0   0 0 170    0 0 0    0.72 0.16 0.12  0
+quad 100 0 0  0 0 170  0 82 0     0 0 0    0.14 0.48 0.22  0
+quad 0 0 0    100 0 0  0 82 0     0 0 0    0.69 0.67 0.62  0
+quad 0 0 0    0 0 170  100 0 0    0 0 0    0.72 0.71 0.68  0
+quad 0 82 0   100 0 0  0 0 170    0 0 0    0.72 0.71 0.68  0
+
+# Downward-facing panel, slightly below the ceiling.
+quad 33 81.7 62  34 0 0  0 0 27   8 7.6 6.9   0 0 0  0
+
+# Short pedestal (x: 13..38, y: 0..24, z: 66..97).
+quad 13 0 97  25 0 0  0 24 0   0 0 0   0.72 0.70 0.65  0
+quad 13 0 66  0 24 0  25 0 0   0 0 0   0.72 0.70 0.65  0
+quad 13 0 66  0 0 31  0 24 0   0 0 0   0.72 0.70 0.65  0
+quad 38 0 66  0 24 0  0 0 31   0 0 0   0.72 0.70 0.65  0
+quad 13 24 66  0 0 31  25 0 0  0 0 0   0.72 0.70 0.65  0
+quad 13 0 66  25 0 0  0 0 31   0 0 0   0.72 0.70 0.65  0
+
+# Tall blue block (x: 67..88, y: 0..49, z: 30..59).
+quad 67 0 59  21 0 0  0 49 0   0 0 0   0.20 0.34 0.58  0
+quad 67 0 30  0 49 0  21 0 0   0 0 0   0.20 0.34 0.58  0
+quad 67 0 30  0 0 29  0 49 0   0 0 0   0.20 0.34 0.58  0
+quad 88 0 30  0 49 0  0 0 29   0 0 0   0.20 0.34 0.58  0
+quad 67 49 30  0 0 29  21 0 0  0 0 0   0.20 0.34 0.58  0
+quad 67 0 30  21 0 0  0 0 29   0 0 0   0.20 0.34 0.58  0
+
+# Satin copper on the pedestal and glass on the floor.
+sphere 11  25 35 82     0 0 0   0.95 0.60 0.39  4 0.38
+sphere 14  58 14 107    0 0 0   0.98 0.99 1.00  2

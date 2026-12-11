@@ -29,7 +29,7 @@ void cuda_path_tracer_destroy(CudaPathTracer* tracer);
 /* Name of the GPU in use, e.g. for logging. */
 const char* cuda_path_tracer_device_name(const CudaPathTracer* tracer);
 
-/* Copies the spheres to the GPU and restarts accumulation. Call again after editing the scene. */
+/* Copies the primitives to the GPU and restarts accumulation. Call again after editing the scene. */
 int cuda_path_tracer_upload_scene(CudaPathTracer* tracer, const Scene* scene, char* error, size_t error_size);
 
 /* Changes the view and restarts accumulation. */

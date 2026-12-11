@@ -36,7 +36,7 @@ done
 
 echo "Scene files"
 for f in assets/scenes/*.scn; do
-    if grep -q '^camera ' "$f" && grep -q '^size ' "$f" && grep -q '^sphere ' "$f"; then
+    if grep -q '^camera ' "$f" && grep -q '^size ' "$f" && grep -qE '^(sphere|quad) ' "$f"; then
         pass "$f"
     else
         fail "$f is not a valid scene"

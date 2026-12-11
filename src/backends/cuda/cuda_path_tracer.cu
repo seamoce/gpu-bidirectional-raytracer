@@ -14,11 +14,11 @@ struct CudaPathTracer
 	cudaStream_t stream;
 	char device_name[256];
 
-	uint32_t sphere_count;
+	uint32_t primitive_count;
 	uint32_t emitter_count;
 	uint32_t frame_count;
 
-	RtSphere* spheres;              /* device */
+	RtPrimitive* primitives;        /* device */
 	rt_uint* emitter_indices;       /* device, at least 1 element */
 	RtVirtualLight* virtual_lights; /* device, at least 1 element */
 	RtVec3* accumulation;           /* device */
@@ -89,7 +89,7 @@ extern "C" void cuda_path_tracer_destroy(CudaPathTracer* t)
 {
 	if (!t)
 		return;
-	cudaFree(t->spheres);
+	cudaFree(t->primitives);
 	cudaFree(t->emitter_indices);
 	cudaFree(t->virtual_lights);
 	cudaFree(t->accumulation);
@@ -120,14 +120,15 @@ extern "C" int cuda_path_tracer_upload_scene(CudaPathTracer* t, const Scene* sce
 	bool ok = check(cudaStreamSynchronize(t->stream), "waiting for queued frames", error, error_size);
 	if (ok)
 	{
-		cudaFree(t->spheres);
+		cudaFree(t->primitives);
 		cudaFree(t->emitter_indices);
-		t->spheres = NULL;
+		t->primitives = NULL;
 		t->emitter_indices = NULL;
-		ok = check(cudaMalloc(&t->spheres, scene->sphere_count * sizeof(RtSphere)), "allocating spheres", error, error_size) &&
+		size_t primitive_bytes = scene->primitive_count * sizeof(RtPrimitive);
+		ok = check(cudaMalloc(&t->primitives, primitive_bytes), "allocating primitives", error, error_size) &&
 		     check(cudaMalloc(&t->emitter_indices, emitter_slots * sizeof(rt_uint)), "allocating emitter list", error, error_size) &&
-		     check(cudaMemcpy(t->spheres, scene->spheres, scene->sphere_count * sizeof(RtSphere), cudaMemcpyHostToDevice),
-		           "uploading spheres", error, error_size) &&
+		     check(cudaMemcpy(t->primitives, scene->primitives, primitive_bytes, cudaMemcpyHostToDevice),
+		           "uploading primitives", error, error_size) &&
 		     check(cudaMemcpy(t->emitter_indices, emitters, emitter_slots * sizeof(rt_uint), cudaMemcpyHostToDevice),
 		           "uploading emitter list", error, error_size);
 	}
@@ -135,7 +136,7 @@ extern "C" int cuda_path_tracer_upload_scene(CudaPathTracer* t, const Scene* sce
 	if (!ok)
 		return -1;
 
-	t->sphere_count = scene->sphere_count;
+	t->primitive_count = scene->primitive_count;
 	t->emitter_count = emitter_count;
 	cuda_path_tracer_reset(t);
 	return 0;
@@ -154,17 +155,17 @@ extern "C" void cuda_path_tracer_reset(CudaPathTracer* t)
 
 extern "C" int cuda_path_tracer_render_frame(CudaPathTracer* t, char* error, size_t error_size)
 {
-	if (!t->spheres)
+	if (!t->primitives)
 	{
 		set_error(error, error_size, "cuda_path_tracer_upload_scene() must be called before rendering");
 		return -1;
 	}
-	RtRenderSettings settings = render_config_to_settings(&t->config, t->sphere_count, t->emitter_count, t->frame_count);
+	RtRenderSettings settings = render_config_to_settings(&t->config, t->primitive_count, t->emitter_count, t->frame_count);
 
 	/* Both launches go to the same stream, so the camera pass sees the light pass's output. */
-	if (!check(launch_light_pass(t->spheres, t->emitter_indices, settings, t->virtual_lights, t->stream),
+	if (!check(launch_light_pass(t->primitives, t->emitter_indices, settings, t->virtual_lights, t->stream),
 	           "light pass", error, error_size) ||
-	    !check(launch_camera_pass(t->spheres, t->virtual_lights, settings, t->camera, t->accumulation,
+	    !check(launch_camera_pass(t->primitives, t->virtual_lights, settings, t->camera, t->accumulation,
 	                              t->pixels, t->stream),
 	           "camera pass", error, error_size))
 		return -1;

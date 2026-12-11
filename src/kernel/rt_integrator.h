@@ -7,7 +7,7 @@
  *                   Each path stores one weighted sample of its diffuse hits
  *                   as a virtual point light (VPL).
  *  2. Camera pass - one path per pixel: trace from the camera; at every
- *                   diffuse vertex add direct light from the area lights
+ *                   non-delta vertex add direct light from the area lights
  *                   (next-event estimation) and from one random VPL, which
  *                   brings in the light-side half of the bidirectional path.
  *
@@ -45,7 +45,7 @@ typedef struct RtRenderSettings
 	rt_uint height;
 	rt_uint frame_index; /* samples already accumulated per pixel */
 	rt_uint seed;
-	rt_uint sphere_count;
+	rt_uint primitive_count;
 	rt_uint emitter_count;
 	rt_uint virtual_light_count;
 	rt_uint max_camera_depth;
@@ -53,25 +53,6 @@ typedef struct RtRenderSettings
 } RtRenderSettings;
 
 RT_STATIC_ASSERT(sizeof(RtRenderSettings) == 36, "RtRenderSettings layout must match between host and GPU");
-
-/* Geometric facts about a ray/sphere hit. */
-typedef struct RtSurface
-{
-	RtVec3 point;
-	RtVec3 normal;          /* outward */
-	RtVec3 oriented_normal; /* facing the incoming ray */
-	float cos_incident;     /* dot(normal, ray direction) */
-} RtSurface;
-
-RT_FUNC RtSurface rt_surface_at(RtSphere sphere, RtRay ray, float distance)
-{
-	RtSurface s;
-	s.point = rt_ray_at(ray, distance);
-	s.normal = rt_vec3_normalize(rt_vec3_sub(s.point, sphere.position));
-	s.cos_incident = rt_vec3_dot(s.normal, ray.direction);
-	s.oriented_normal = (s.cos_incident > 0.f) ? rt_vec3_negate(s.normal) : s.normal;
-	return s;
-}
 
 RT_FUNC RtVirtualLight rt_virtual_light_none(void)
 {
@@ -94,7 +75,7 @@ RT_FUNC RtRng rt_pixel_rng(RtRenderSettings settings, rt_uint x, rt_uint y)
 
 /* ---------------------------------------------------------------- light pass */
 
-RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
+RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtPrimitive) primitives,
                                            RT_CONSTANT_PTR(rt_uint) emitter_indices,
                                            RtRenderSettings settings, rt_uint path_index,
                                            RT_THREAD_PTR(RtRng) rng)
@@ -119,31 +100,32 @@ RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
 		emitter = rt_rng_next_index(rng, emitter_count);
 		emitter_weight = (float)emitter_count;
 	}
-	RtSphere light = spheres[emitter_indices[emitter]];
+	RtPrimitive light = primitives[emitter_indices[emitter]];
 	float u1 = rt_rng_next_float(rng);
 	float u2 = rt_rng_next_float(rng);
-	RtVec3 light_normal = rt_sample_uniform_sphere(u1, u2);
-	RtVec3 start = rt_vec3_add_scaled(light.position, light_normal, light.radius);
+	RtSurfaceSample start = rt_sample_surface(light, u1, u2);
 	float u3 = rt_rng_next_float(rng);
 	float u4 = rt_rng_next_float(rng);
-	RtRay ray = rt_ray(start, rt_sample_cosine_hemisphere(light_normal, u3, u4));
-	RtVec3 power = rt_vec3_scale(light.emission, RT_LIGHT_PATH_POWER_SCALE * emitter_weight);
+	RtRay ray = rt_ray(start.point, rt_sample_cosine_hemisphere(start.normal, u3, u4));
+	/* Preserve the legacy area-independent VPL power calibration. The area
+	 * PDF is used for direct lighting, not for this approximate light pass. */
+	RtVec3 power = rt_vec3_scale(light.material.emission, RT_LIGHT_PATH_POWER_SCALE * emitter_weight);
 	RtVirtualLight vpl = rt_virtual_light_none();
 	rt_uint diffuse_hits = 0u;
 
 	for (rt_uint depth = 0u; depth < settings.max_light_depth; ++depth)
 	{
-		RtHit hit = rt_scene_intersect(spheres, settings.sphere_count, ray);
+		RtHit hit = rt_scene_intersect(primitives, settings.primitive_count, ray);
 		if (!hit.found)
 			break;
-		RtSphere obj = spheres[hit.sphere_index];
-		if (rt_sphere_is_emitter(obj))
+		RtMaterial material = primitives[hit.primitive_index].material;
+		if (rt_material_is_emitter(material))
 			break;
 
-		RtSurface surface = rt_surface_at(obj, ray, hit.distance);
-		if (obj.material == RT_MATERIAL_DIFFUSE)
+		RtSurface surface = rt_surface_at(ray, hit);
+		if (material.kind == RT_MATERIAL_DIFFUSE)
 		{
-			RtVec3 hit_power = rt_vec3_mul(power, obj.color);
+			RtVec3 hit_power = rt_vec3_mul(power, material.color);
 			if (rt_vec3_is_zero(hit_power))
 				break;
 			/* Reservoir sampling: each diffuse hit has a 1/diffuse_hits chance
@@ -159,14 +141,14 @@ RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
 		}
 		if (depth + 1u == settings.max_light_depth)
 			break;
-		RtScatter next = rt_scatter(obj, surface.point, surface.normal,
-		                            surface.oriented_normal, ray.direction, rng);
+		RtScatter next = rt_scatter(material, surface, ray.direction, rng);
 		power = rt_vec3_mul(power, next.weight);
+		if (rt_vec3_is_zero(power))
+			break;
 		ray = next.ray;
-		/* Launch the extra diffuse bounce on the outgoing side of the hit.
-		 * Rounded hit points on Cornell's large spheres can otherwise cause
-		 * an immediate false hit and different paths on CPU and GPU. */
-		if (obj.material == RT_MATERIAL_DIFFUSE)
+		/* Rounded hit points on Cornell's large spheres can cause an
+		 * immediate false hit and different paths on CPU and GPU. */
+		if (!next.is_specular)
 			ray.origin = rt_vec3_add_scaled(ray.origin, surface.oriented_normal, RT_RAY_EPSILON);
 	}
 	/* Undo the selection probability: estimate the sum, not the average. */
@@ -176,44 +158,55 @@ RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
 
 /* --------------------------------------------------------------- camera pass */
 
-/* Next-event estimation: one sample on every spherical area light. */
-RT_FUNC RtVec3 rt_sample_area_lights(RT_CONSTANT_PTR(RtSphere) spheres, rt_uint sphere_count,
-                                     RtVec3 point, RtVec3 normal, RT_THREAD_PTR(RtRng) rng)
+/* Connection shading for the receiver, independent of how its continuation
+ * direction was sampled. Both lighting strategies evaluate it at their own direction. */
+typedef struct RtReceiver
+{
+	RtMaterial material;
+	RtVec3 point;
+	RtVec3 normal;
+	RtVec3 view;
+} RtReceiver;
+
+/* Next-event estimation: one sample on every area light. */
+RT_FUNC RtVec3 rt_sample_area_lights(RT_CONSTANT_PTR(RtPrimitive) primitives, rt_uint primitive_count,
+                                     RtReceiver receiver, RT_THREAD_PTR(RtRng) rng)
 {
 	RtVec3 result = rt_vec3_zero();
-	for (rt_uint i = 0u; i < sphere_count; ++i)
+	for (rt_uint i = 0u; i < primitive_count; ++i)
 	{
-		RtSphere light = spheres[i];
-		if (!rt_sphere_is_emitter(light))
+		RtMaterial material = primitives[i].material;
+		if (!rt_material_is_emitter(material))
 			continue;
 
 		float u1 = rt_rng_next_float(rng);
 		float u2 = rt_rng_next_float(rng);
-		RtVec3 light_normal = rt_sample_uniform_sphere(u1, u2);
-		RtVec3 light_point = rt_vec3_add_scaled(light.position, light_normal, light.radius);
-		RtVec3 to_light = rt_vec3_sub(light_point, point);
+		RtSurfaceSample sample = rt_sample_surface(primitives[i], u1, u2);
+		RtVec3 to_light = rt_vec3_sub(sample.point, receiver.point);
 		float distance = rt_vec3_length(to_light);
+		if (distance <= RT_RAY_EPSILON)
+			continue;
 		RtVec3 dir = rt_vec3_scale(to_light, 1.f / distance);
 
-		float cos_light = -rt_vec3_dot(dir, light_normal);
-		float cos_surface = rt_vec3_dot(dir, normal);
+		float cos_light = -rt_vec3_dot(dir, sample.normal);
+		float cos_surface = rt_vec3_dot(dir, receiver.normal);
 		if (cos_light <= 0.f || cos_surface <= 0.f)
 			continue; /* back side of the light, or light below the surface */
-		if (rt_scene_occluded(spheres, sphere_count, rt_ray(point, dir),
+		if (rt_scene_occluded(primitives, primitive_count, rt_ray(receiver.point, dir),
 		                      distance - RT_RAY_EPSILON, false))
 			continue;
 
-		float area = 4.f * RT_PI * light.radius * light.radius; /* 1 / pdf */
+		RtVec3 response = rt_connection_response(receiver.material, receiver.normal, receiver.view, dir);
 		float g = cos_surface * cos_light / (distance * distance);
-		result = rt_vec3_add_scaled(result, light.emission, area * g);
+		result = rt_vec3_add_scaled(result, rt_vec3_mul(response, material.emission), g / sample.pdf_area);
 	}
 	return result;
 }
 
 /* Contribution of one randomly chosen virtual point light. */
-RT_FUNC RtVec3 rt_sample_virtual_light(RT_CONSTANT_PTR(RtSphere) spheres, rt_uint sphere_count,
+RT_FUNC RtVec3 rt_sample_virtual_light(RT_CONSTANT_PTR(RtPrimitive) primitives, rt_uint primitive_count,
                                        RT_CONSTANT_PTR(RtVirtualLight) vpls, rt_uint vpl_count,
-                                       RtVec3 point, RtVec3 normal, RT_THREAD_PTR(RtRng) rng)
+                                       RtReceiver receiver, RT_THREAD_PTR(RtRng) rng)
 {
 	if (vpl_count == 0u)
 		return rt_vec3_zero();
@@ -221,25 +214,26 @@ RT_FUNC RtVec3 rt_sample_virtual_light(RT_CONSTANT_PTR(RtSphere) spheres, rt_uin
 	if (rt_vec3_is_zero(vpl.power))
 		return rt_vec3_zero();
 
-	RtVec3 to_vpl = rt_vec3_sub(vpl.position, point);
+	RtVec3 to_vpl = rt_vec3_sub(vpl.position, receiver.point);
 	float distance = rt_vec3_length(to_vpl);
 	if (distance <= RT_RAY_EPSILON)
 		return rt_vec3_zero();
 	RtVec3 dir = rt_vec3_scale(to_vpl, 1.f / distance);
 
 	float cos_vpl = -rt_vec3_dot(dir, vpl.normal);
-	float cos_surface = rt_vec3_dot(dir, normal);
+	float cos_surface = rt_vec3_dot(dir, receiver.normal);
 	if (cos_vpl <= 0.f || cos_surface <= 0.f)
 		return rt_vec3_zero();
-	if (rt_scene_occluded(spheres, sphere_count, rt_ray(point, dir),
+	if (rt_scene_occluded(primitives, primitive_count, rt_ray(receiver.point, dir),
 	                      distance - RT_RAY_EPSILON, true))
 		return rt_vec3_zero();
 
 	/* No 1/d^2 term: like the CUDA version, this avoids VPL singularities. */
-	return rt_vec3_scale(vpl.power, cos_surface * cos_vpl);
+	RtVec3 response = rt_connection_response(receiver.material, receiver.normal, receiver.view, dir);
+	return rt_vec3_scale(rt_vec3_mul(vpl.power, response), cos_surface * cos_vpl);
 }
 
-RT_FUNC RtVec3 rt_trace_camera_path(RT_CONSTANT_PTR(RtSphere) spheres,
+RT_FUNC RtVec3 rt_trace_camera_path(RT_CONSTANT_PTR(RtPrimitive) primitives,
                                     RT_CONSTANT_PTR(RtVirtualLight) vpls,
                                     RtRenderSettings settings, RtRay ray,
                                     RT_THREAD_PTR(RtRng) rng)
@@ -250,38 +244,42 @@ RT_FUNC RtVec3 rt_trace_camera_path(RT_CONSTANT_PTR(RtSphere) spheres,
 
 	for (rt_uint depth = 0u; depth < settings.max_camera_depth; ++depth)
 	{
-		RtHit hit = rt_scene_intersect(spheres, settings.sphere_count, ray);
+		RtHit hit = rt_scene_intersect(primitives, settings.primitive_count, ray);
 		if (!hit.found)
 			break;
 
-		RtSphere obj = spheres[hit.sphere_index];
-		RtSurface surface = rt_surface_at(obj, ray, hit.distance);
+		RtMaterial material = primitives[hit.primitive_index].material;
+		RtSurface surface = rt_surface_at(ray, hit);
 
-		if (rt_sphere_is_emitter(obj))
+		if (rt_material_is_emitter(material))
 		{
 			if (after_specular)
 			{
-				RtVec3 emitted = rt_vec3_scale(obj.emission, RT_FABS(surface.cos_incident));
+				float scale = rt_primitive_emission_scale(&primitives[hit.primitive_index], surface.cos_incident);
+				RtVec3 emitted = rt_vec3_scale(material.emission, scale);
 				radiance = rt_vec3_add(radiance, rt_vec3_mul(throughput, emitted));
 			}
 			break;
 		}
 
-		RtScatter next = rt_scatter(obj, surface.point, surface.normal,
-		                            surface.oriented_normal, ray.direction, rng);
-		throughput = rt_vec3_mul(throughput, next.weight);
-
+		RtScatter next = rt_scatter(material, surface, ray.direction, rng);
 		if (!next.is_specular)
 		{
-			RtVec3 direct = rt_sample_area_lights(spheres, settings.sphere_count,
-			                                      surface.point, surface.oriented_normal, rng);
-			RtVec3 indirect = rt_sample_virtual_light(spheres, settings.sphere_count, vpls,
-			                                          settings.virtual_light_count, surface.point,
-			                                          surface.oriented_normal, rng);
+			RtReceiver receiver;
+			receiver.material = material;
+			receiver.point = surface.point;
+			receiver.normal = surface.oriented_normal;
+			receiver.view = rt_vec3_negate(ray.direction);
+			RtVec3 direct = rt_sample_area_lights(primitives, settings.primitive_count, receiver, rng);
+			RtVec3 indirect = rt_sample_virtual_light(primitives, settings.primitive_count, vpls,
+			                                          settings.virtual_light_count, receiver, rng);
 			RtVec3 light = rt_vec3_scale(rt_vec3_add(direct, indirect), RT_DIRECT_LIGHT_BLEND);
 			radiance = rt_vec3_add(radiance, rt_vec3_mul(throughput, light));
 		}
 
+		throughput = rt_vec3_mul(throughput, next.weight);
+		if (rt_vec3_is_zero(throughput))
+			break;
 		after_specular = next.is_specular;
 		ray = next.ray;
 	}
@@ -289,7 +287,7 @@ RT_FUNC RtVec3 rt_trace_camera_path(RT_CONSTANT_PTR(RtSphere) spheres,
 }
 
 /* One jittered sample for pixel (x, y). */
-RT_FUNC RtVec3 rt_render_pixel_sample(RT_CONSTANT_PTR(RtSphere) spheres,
+RT_FUNC RtVec3 rt_render_pixel_sample(RT_CONSTANT_PTR(RtPrimitive) primitives,
                                       RT_CONSTANT_PTR(RtVirtualLight) vpls,
                                       RtCamera camera, RtRenderSettings settings,
                                       rt_uint x, rt_uint y, RT_THREAD_PTR(RtRng) rng)
@@ -299,7 +297,7 @@ RT_FUNC RtVec3 rt_render_pixel_sample(RT_CONSTANT_PTR(RtSphere) spheres,
 	float film_x = ((float)x + jitter_x) / (float)settings.width;
 	float film_y = ((float)y + jitter_y) / (float)settings.height;
 	RtRay ray = rt_camera_generate_ray(camera, film_x, film_y);
-	return rt_trace_camera_path(spheres, vpls, settings, ray, rng);
+	return rt_trace_camera_path(primitives, vpls, settings, ray, rng);
 }
 
 #endif /* RT_INTEGRATOR_H */

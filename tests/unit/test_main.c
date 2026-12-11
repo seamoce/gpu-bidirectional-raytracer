@@ -15,6 +15,7 @@ extern const TestSuite rt_integrator_suite;
 extern const TestSuite scene_suite;
 extern const TestSuite scene_loader_suite;
 extern const TestSuite camera_rig_suite;
+extern const TestSuite translation_gizmo_suite;
 extern const TestSuite render_config_suite;
 extern const TestSuite cli_options_suite;
 extern const TestSuite image_writer_suite;
@@ -34,6 +35,7 @@ int main(int argc, char** argv)
 	    &scene_suite,
 	    &scene_loader_suite,
 	    &camera_rig_suite,
+	    &translation_gizmo_suite,
 	    &render_config_suite,
 	    &cli_options_suite,
 	    &image_writer_suite,

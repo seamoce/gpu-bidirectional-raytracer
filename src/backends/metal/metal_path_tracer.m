@@ -5,14 +5,14 @@
 /* Buffer indices shared with shaders/path_tracer.metal. */
 enum
 {
-	kLightPassSpheres = 0,
+	kLightPassPrimitives = 0,
 	kLightPassEmitters = 1,
 	kLightPassSettings = 2,
 	kLightPassVirtualLights = 3,
 };
 enum
 {
-	kCameraPassSpheres = 0,
+	kCameraPassPrimitives = 0,
 	kCameraPassVirtualLights = 1,
 	kCameraPassSettings = 2,
 	kCameraPassCamera = 3,
@@ -31,11 +31,11 @@ static NSError* MakeError(NSString* message)
 {
 	RenderConfig _config;
 	RtCamera _camera;
-	uint32_t _sphereCount;
+	uint32_t _primitiveCount;
 	uint32_t _emitterCount;
 	id<MTLComputePipelineState> _lightPipeline;
 	id<MTLComputePipelineState> _cameraPipeline;
-	id<MTLBuffer> _sphereBuffer;
+	id<MTLBuffer> _primitiveBuffer;
 	id<MTLBuffer> _emitterBuffer;
 	id<MTLBuffer> _virtualLightBuffer;
 	id<MTLBuffer> _accumulationBuffer;
@@ -96,21 +96,21 @@ static NSError* MakeError(NSString* message)
 	scene_collect_emitters(scene, emitters.mutableBytes, emitterCount);
 
 	/* New buffers each time: frames still in flight keep the old ones alive. */
-	id<MTLBuffer> spheres = [_device newBufferWithBytes:scene->spheres
-	                                             length:scene->sphere_count * sizeof(RtSphere)
-	                                            options:MTLResourceStorageModeShared];
+	id<MTLBuffer> primitives = [_device newBufferWithBytes:scene->primitives
+	                                                length:scene->primitive_count * sizeof(RtPrimitive)
+	                                               options:MTLResourceStorageModeShared];
 	id<MTLBuffer> emitterBuffer = [_device newBufferWithBytes:emitters.bytes
 	                                                   length:emitters.length
 	                                                  options:MTLResourceStorageModeShared];
-	if (!spheres || !emitterBuffer)
+	if (!primitives || !emitterBuffer)
 	{
 		if (error)
 			*error = MakeError(@"cannot allocate scene buffers");
 		return NO;
 	}
-	_sphereBuffer = spheres;
+	_primitiveBuffer = primitives;
 	_emitterBuffer = emitterBuffer;
-	_sphereCount = scene->sphere_count;
+	_primitiveCount = scene->primitive_count;
 	_emitterCount = emitterCount;
 	[self resetAccumulation];
 	return YES;
@@ -122,9 +122,9 @@ static NSError* MakeError(NSString* message)
 	[self resetAccumulation];
 }
 
-- (id<MTLBuffer>)sphereBuffer
+- (id<MTLBuffer>)primitiveBuffer
 {
-	return _sphereBuffer;
+	return _primitiveBuffer;
 }
 
 - (uint32_t)maxLightDepth
@@ -147,8 +147,8 @@ static NSError* MakeError(NSString* message)
 
 - (void)encodeFrameToCommandBuffer:(id<MTLCommandBuffer>)commandBuffer
 {
-	NSAssert(_sphereBuffer != nil, @"uploadScene: must be called before rendering");
-	RtRenderSettings settings = render_config_to_settings(&_config, _sphereCount, _emitterCount, _frameCount);
+	NSAssert(_primitiveBuffer != nil, @"uploadScene: must be called before rendering");
+	RtRenderSettings settings = render_config_to_settings(&_config, _primitiveCount, _emitterCount, _frameCount);
 
 	/* A serial compute encoder runs the dispatches in order, so the camera
 	 * pass sees the virtual lights written by the light pass. */
@@ -158,7 +158,7 @@ static NSError* MakeError(NSString* message)
 	if (settings.virtual_light_count > 0)
 	{
 		[encoder setComputePipelineState:_lightPipeline];
-		[encoder setBuffer:_sphereBuffer offset:0 atIndex:kLightPassSpheres];
+		[encoder setBuffer:_primitiveBuffer offset:0 atIndex:kLightPassPrimitives];
 		[encoder setBuffer:_emitterBuffer offset:0 atIndex:kLightPassEmitters];
 		[encoder setBytes:&settings length:sizeof(settings) atIndex:kLightPassSettings];
 		[encoder setBuffer:_virtualLightBuffer offset:0 atIndex:kLightPassVirtualLights];
@@ -168,7 +168,7 @@ static NSError* MakeError(NSString* message)
 	}
 
 	[encoder setComputePipelineState:_cameraPipeline];
-	[encoder setBuffer:_sphereBuffer offset:0 atIndex:kCameraPassSpheres];
+	[encoder setBuffer:_primitiveBuffer offset:0 atIndex:kCameraPassPrimitives];
 	[encoder setBuffer:_virtualLightBuffer offset:0 atIndex:kCameraPassVirtualLights];
 	[encoder setBytes:&settings length:sizeof(settings) atIndex:kCameraPassSettings];
 	[encoder setBytes:&_camera length:sizeof(_camera) atIndex:kCameraPassCamera];
