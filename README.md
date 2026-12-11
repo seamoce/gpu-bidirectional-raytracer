@@ -6,6 +6,12 @@ produce the same image for the same seed.
 
 ![Sample Render](https://raw.githubusercontent.com/sim186/gpu_bidirectional_raytracer/master/assets/images/path.png)
 
+> **The theory is documented.** This repository started as my 2013 master's thesis at the
+> University of Naples "Federico II". The English edition --- translated, re-typeset in LaTeX,
+> with every diagram redrawn in TikZ --- lives in [`docs/thesis/`](docs/thesis), and the built
+> PDF is [`docs/thesis/thesis.pdf`](docs/thesis/thesis.pdf). Appendix A maps each algorithm in
+> the text onto the file that implements it today.
+
 ## Features
 
 - **Bidirectional path tracing**: light paths deposit virtual point lights; camera paths gather them together with direct light from the area lights
