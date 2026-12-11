@@ -24,7 +24,7 @@ images should be close, but GPU and CPU floating-point results need not be ident
 - **Materials**: diffuse, mirror, smooth glass (Fresnel), and rough metal (isotropic GGX)
 - **Interactive Metal app** with an Explore mode, live render settings, a statistics HUD, and PNG export; all backends also render headlessly
 - **Unit tested**: no GPU needed (`make test`)
-- **Scene files**: `.scn` text format, 28 sample scenes
+- **Scene files**: `.scn` text format, 34 sample scenes
 
 ## Project Structure
 
@@ -114,7 +114,7 @@ Use a same-seed CPU image to check GPU agreement:
 ### Interactive Metal Viewer
 
 **File → Open Scene** opens the Scene Library, including **Aperture House**, **Flat Cornell**,
-and **Neon Nocturne**. Aperture House is framed for a 16:9 image. Choose **Browse Files…**
+**Neon Nocturne**, and the landmark scenes below. Aperture House and the landmark scenes are framed for a 16:9 image. Choose **Browse Files…**
 there (or directly under **File**) to load your own `.scn`. **File → Export PNG** saves the current render,
 and **BDPT → About BDPT** links to the project repository. **Render** lets you pause, restart, and pick a light depth or image size. **Image Size** offers presets
 or a custom width and height in pixels. Resizing the window only changes the preview; the finished PNG
@@ -191,6 +191,16 @@ The `assets/scenes/` directory contains various pre-configured scenes:
 - [`neon_nocturne.scn`](assets/scenes/neon_nocturne.scn): A dark sculptural arrangement under cyan and magenta light
 - `simple.scn`: Simple test scene
 - And many more...
+
+Landmark scenes, homages to famous places and film images built only from quads and spheres
+(render them at 16:9, for example `--width 1280 --height 720`):
+
+- [`monolith.scn`](assets/scenes/monolith.scn): A black 1:4:9 slab on a pale plain, backlit by a sun just clearing a planet, after *2001: A Space Odyssey*
+- [`pantheon.scn`](assets/scenes/pantheon.scn): The coffered Roman rotunda, lit only by a disc of sunlight through the oculus. Nearly all of the room is bounce light, so it needs many samples
+- [`neon_alley.scn`](assets/scenes/neon_alley.scn): A wet side street under neon blade signs, in the spirit of *Blade Runner*. Try `--light-depth 3`
+- [`louvre_pyramid.scn`](assets/scenes/louvre_pyramid.scn): The Louvre pyramid at dusk, double-paned glass lit from inside, with the palace wings and reflecting pools
+- [`stonehenge.scn`](assets/scenes/stonehenge.scn): Sarsen circle and trilithons, partly ruined, against a solstice sunrise
+- [`matrix_construct.scn`](assets/scenes/matrix_construct.scn): A white loading-program void after *The Matrix*, with armchairs, a liquid-mirror sphere, and red and blue glass. Use `--light-depth 4` for the caustics
 
 ## Testing
 

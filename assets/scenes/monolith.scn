@@ -1,0 +1,33 @@
+# Monolith — homage to the 1:4:9 slab of 2001: A Space Odyssey.
+# A black slab on a pale plain, backlit by a low sun just clearing a dark
+# planet. The slab shadow runs toward a low camera. Composed for 16:9.
+camera -10 5 112   0 30 0
+size 16
+
+# Pale lunar plain.
+sphere 10000  0 -10000 0   0 0 0   0.62 0.6 0.56  0
+
+# The slab: proportions 1:4:9, dark satin finish.
+quad -9 0 -2.25  0 0 4.5  0 40.5 0   0 0 0   0.035 0.035 0.04  4 0.32
+quad 9 0 -2.25  0 40.5 0  0 0 4.5   0 0 0   0.035 0.035 0.04  4 0.32
+quad -9 0 -2.25  18 0 0  0 0 4.5   0 0 0   0.035 0.035 0.04  4 0.32
+quad -9 40.5 -2.25  0 0 4.5  18 0 0   0 0 0   0.035 0.035 0.04  4 0.32
+quad -9 0 -2.25  0 40.5 0  18 0 0   0 0 0   0.035 0.035 0.04  4 0.32
+quad -9 0 2.25  18 0 0  0 40.5 0   0 0 0   0.035 0.035 0.04  4 0.32
+
+# Sun above the slab, partly eclipsed by the planet in front of it.
+sphere 30  238.948 743.905 -1050.774   1100 990 860   0 0 0  3
+
+# Planet between slab and sun: a near-black disc with a lit limb.
+sphere 120  87.035 462.691 -771.801   0 0 0   0.012 0.016 0.03  0
+
+# Faint cool fill from behind the camera, to lift the slab front and the plain.
+sphere 40  -260 40 600   0.8 1.05 1.6   0 0 0  3
+
+# A few scattered rocks for scale.
+sphere 1.6  21 0.88 18   0 0 0   0.48 0.46 0.43  0
+sphere 1  27 0.55 30   0 0 0   0.48 0.46 0.43  0
+sphere 2.2  -30 1.21 12   0 0 0   0.48 0.46 0.43  0
+sphere 0.8  -19 0.44 34   0 0 0   0.48 0.46 0.43  0
+sphere 1.2  8 0.66 46   0 0 0   0.48 0.46 0.43  0
+sphere 3  48 1.65 -26   0 0 0   0.48 0.46 0.43  0
