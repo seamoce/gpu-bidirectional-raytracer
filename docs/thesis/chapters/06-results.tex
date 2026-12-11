@@ -1,0 +1,484 @@
+% ===========================================================================
+%  Chapter 6 — Results
+% ===========================================================================
+\chapter{Results}
+\label{chap:results}
+
+The application was measured on three machines, whose characteristics are listed in
+\Cref{tab:machines} and, for the graphics cards, in \Cref{tab:gpu_specs}.
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{llll}
+\toprule
+ & \textbf{Machine 1} & \textbf{Machine 2} & \textbf{Machine 3}\\
+\midrule
+CPU & \shortstack{Intel i7-3517U\\@ 1.90\,GHz} &
+      \shortstack{Intel i5-650\\@ 3.20\,GHz} &
+      \shortstack{AMD Phenom II 975\\@ 3.60\,GHz}\\
+GPU & GeForce GT 635M 2\,GB & Quadro FX 3800 & GeForce GTX 560 Ti\\
+\bottomrule
+\end{tabular}
+\caption{The three machines used for the measurements.}
+\label{tab:machines}
+\end{table}
+
+\begin{table}[t]
+\centering
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabular}{llll}
+\toprule
+ & \textbf{GT 635M Optimus} & \textbf{Quadro FX 3800} & \textbf{GTX 560 Ti}\\
+\midrule
+Vendor              & NVIDIA & NVIDIA & NVIDIA\\
+Architecture        & Fermi  & G80    & Fermi\\
+CUDA cores          & 144    & 192    & 384\\
+Processor clock     & 753\,MHz  & 600\,MHz  & 1600\,MHz\\
+Memory clock        & 900\,MHz  & 600\,MHz  & 1000\,MHz\\
+Memory interface    & 192-bit GDDR5 & 256-bit GDDR3 & 256-bit\\
+OpenGL              & 4.1 & 3.0 & 4.4\\
+Memory              & 2048\,MB & 1024\,MB & 2048\,MB\\
+\bottomrule
+\end{tabular}
+\caption{Characteristics of the three GPUs.}
+\label{tab:gpu_specs}
+\end{table}
+
+\begin{keyeq}[Reading these numbers today]
+The figures in this chapter were taken in 2013, on the hardware of
+\Cref{tab:machines}, with the CUDA version of the renderer. They are reported as
+measured, not re-run: the machines are long retired. What can be reproduced today
+from the repository is the \emph{behaviour} --- the convergence of the estimator,
+the role of the virtual lights, the difference between the backends --- which is what
+\cref{app:reproduction} is for.
+\end{keyeq}
+
+\section{Evaluating the output}
+\label{sec:evaluation}
+
+This chapter looks at the results of a battery of tests designed to assess the
+quality of the bidirectional path tracing algorithm developed, above all the final
+quality of the images, on scenes with different materials and therefore different
+computational difficulty. In general a good result is an image in which the noise is
+much attenuated.
+
+\Cref{fig:t0} shows the famous Cornell box introduced by Goral, Torrance and
+Greenberg at Cornell University \citep{Goral1984}: a room with diffuse walls, two
+spheres --- one glass, one mirror --- and a light source. Reading the panels from the
+top left, the algorithm has been run for 5, 25, 50 and 100 iterations. As the
+iterations increase the noise decreases, because every pixel is sampled several times
+and approaches its true value; even at the first executions, however, the composition
+of the scene is immediately clear. In the tests that follow the spheres are often the
+only objects, because the software was developed as a prototype and a pure
+demonstration, so no further primitive was needed; spheres alone already display a
+multitude of luminous phenomena.
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{5 iterations\label{fig:t0-5}}{\includegraphics[width=0.47\textwidth]{figures/renders/t0_5.jpg}}%
+\hfill
+\subcaptionbox{25 iterations\label{fig:t0-25}}{\includegraphics[width=0.47\textwidth]{figures/renders/t0_25.jpg}}\\[4pt]
+\subcaptionbox{50 iterations\label{fig:t0-50}}{\includegraphics[width=0.47\textwidth]{figures/renders/t0_50.jpg}}%
+\hfill
+\subcaptionbox{100 iterations\label{fig:t0-100}}{\includegraphics[width=0.47\textwidth]{figures/renders/t0_100.jpg}}
+\caption{The bidirectional algorithm after different numbers of iterations, on a room
+with diffuse walls and two spheres of different material. The noise falls as
+$1/\sqrt{N}$, which is the signature of an unbiased Monte Carlo estimator.}
+\label{fig:t0}
+\end{figure}
+
+The four macro-tests that follow have the following goals:
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+\item \textbf{Test 1} --- comparison of the perceived quality;
+\item \textbf{Test 2} --- comparison with virtual light points of different number
+      and length;
+\item \textbf{Test 3} --- comparison between a commercial package and the GPU version
+      of the software developed here;
+\item \textbf{Test 4} --- comparison of the results obtained on different GPU
+      devices.
+\end{itemize}
+
+\section{Test 1 --- perceived quality}
+\label{sec:test1}
+
+This family of tests compares the output of path tracing and bidirectional path
+tracing according to the quality an observer perceives. The screenshots were taken
+with the parallel CPU version of the software.
+
+\subsection{Test 1.a --- 50 iterations}
+In \Cref{fig:1-a}, on the left is the output of the path tracing algorithm and on the
+right that of bidirectional path tracing, both with 50 iterations. The general
+perceived quality changes noticeably: in the close-ups the noise present with the
+bidirectional method is clearly attenuated compared with path tracing, and the curves
+come out softer. The visual effect depends a great deal on the composition of the
+scene.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/renders/1-a.jpg}
+\caption{Test 1.a: path tracing (left) against bidirectional path tracing (right) in
+a room with two spheres of different material, 50 iterations each, with the relative
+close-up.}
+\label{fig:1-a}
+\end{figure}
+
+\subsection{Test 1.b --- 100 iterations}
+The same comparison is run for 100 iterations each. As the close-up at the bottom of
+\Cref{fig:1-b} shows, the noise of the bidirectional method is still smoother, but in
+general the value of each pixel --- even in the first method --- approaches its true
+value, so the perceived quality of path tracing catches up with the bidirectional
+one. This is exactly what \Cref{eq:stimatore_path} predicts: both estimators are
+unbiased, so the difference between them is a difference of variance, and variance
+vanishes with enough samples.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{figures/renders/1-b.jpg}
+\caption{Test 1.b: the same comparison after 100 iterations.}
+\label{fig:1-b}
+\end{figure}
+
+\subsection{Test 1.c --- split image}
+In \Cref{fig:1-c} a single image is split in two: the left half rendered with path
+tracing, the right half with the bidirectional algorithm. With the same number of
+steps the noise on the right is clearly lower.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.85\textwidth]{figures/renders/1-c.jpg}
+\caption{Test 1.c: a comparison inside the same frame --- path tracing on the left,
+bidirectional path tracing on the right.}
+\label{fig:1-c}
+\end{figure}
+
+\subsection{Test 1.d --- a complex scene}
+\Cref{fig:cfr_complex} shows a comparison on a complex scene, a Sierpi\'nski gasket
+built from 783 spheres of different sizes. The upper image is obtained with path
+tracing, the lower with bidirectional path tracing, with the same number of steps. The
+lower image is brighter and contains much better defined shadows. A scene like this
+stresses the intersection kernel rather than the estimator, and it is also the scene
+where the difference between the two walks is most visible: most of the light has to
+squeeze through the structure, which is precisely what a light path is good at
+collecting.
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{path tracing\label{fig:1-d-a}}
+  {\includegraphics[width=0.72\textwidth]{figures/renders/path_complex.jpg}}\\[4pt]
+\subcaptionbox{bidirectional path tracing\label{fig:1-d-b}}
+  {\includegraphics[width=0.72\textwidth]{figures/renders/bidi_complex.jpg}}
+\caption{Test 1.d: path tracing against bidirectional path tracing on a complex scene
+(783 spheres).}
+\label{fig:cfr_complex}
+\end{figure}
+
+\subsection{Test 1.e --- a quantitative measure: PSNR}
+\label{sec:psnr}
+
+To measure how much a rendering improves as the iterations advance, the peak
+signal-to-noise ratio is used. It starts from the mean squared error,
+\begin{equation}
+\label{eq:mse}
+\mathrm{MSE} = \frac{1}{MN} \sum_{i=0}^{M-1} \sum_{j=0}^{N-1}
+\bigl[I(i,j) - K(i,j)\bigr]^{2},
+\end{equation}
+and from it
+\begin{equation}
+\label{eq:psnr}
+\mathrm{PSNR} = 10 \cdot \log_{10}\!\left(\frac{\mathrm{MAX}_{I}^{2}}{\mathrm{MSE}}\right).
+\end{equation}
+The value expresses how similar an image is to a reference one, as the ratio between
+the maximum power of the signal and the power of the noise, on a logarithmic
+decibel scale: the higher the PSNR, the higher the similarity with the reference. The
+measure is standard for lossy compression, where the original image is available, and
+according to \citet{Korhonen2012} it is as reliable as much more complex models in
+that setting.
+
+Here there is no original image, because the picture is synthesised. The reference is
+therefore a long render --- fifteen minutes --- and the PSNR is computed between that
+reference and snapshots taken at 10 seconds, 1, 2, 3, 6, 8 and 10 minutes. The
+question the measure answers is whether increasing the elapsed time really improves
+the reliability of the image. The results show that it does: the 10-second snapshot
+scores 42\,dB against the reference, and the values grow monotonically up to 77\,dB at
+ten minutes (\Cref{fig:psnr}, \Cref{tab:psnr}).
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-psnr}
+\caption{PSNR of the intermediate snapshots against the fifteen-minute reference
+render. The curve flattens as expected from the $1/\sqrt{N}$ behaviour of the
+estimator: the first seconds buy most of the quality.}
+\label{fig:psnr}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lc}
+\toprule
+\textbf{Snapshot (reference: 15\,min)} & \textbf{PSNR}\\
+\midrule
+10\,s  & 42\,dB\\
+1\,min & 56\,dB\\
+2\,min & 68\,dB\\
+3\,min & 69\,dB\\
+6\,min & 71\,dB\\
+8\,min & 73\,dB\\
+10\,min & 77\,dB\\
+\bottomrule
+\end{tabular}
+\caption{Peak signal-to-noise ratio measured at different instants against the
+fifteen-minute reference.}
+\label{tab:psnr}
+\end{table}
+
+\section{Test 2 --- the virtual light points}
+\label{sec:test2}
+
+The two tests below change the \emph{depth} parameter of the bidirectional algorithm
+(\Cref{sec:bidirectional_5}), the behaviour of the \texttt{SampleLights} routine
+(\Cref{chap:implementation}) and the number of virtual points selected, in order to
+understand what different configurations bring.
+
+\subsection{Test 2.a --- number and depth}
+\Cref{fig:2-a} shows the scene under three executions: five virtual light points of
+depth~1, then ten of depth~3, then twenty of depth~6. Using virtual light points with
+a smaller depth increases the quality of the image and its rendering: in the last two
+images, where the VLPs are deeper than in the first run, the quality drops. It is
+therefore convenient to use a reasonable number of light points, but not an excessive
+depth --- the power carried by a path decays at every bounce, so a deep VLP is both
+more expensive and less informative. What the three panels also show is that
+\emph{more} virtual lights do not compensate for \emph{deeper} ones: the cost of the
+light pass grows with both, while the useful radiance reaching the camera does not.
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{5 VLPs, depth 1\label{fig:2a-1}}
+  {\includegraphics[width=0.31\textwidth]{figures/renders/2a_1.jpg}}%
+\hfill
+\subcaptionbox{10 VLPs, depth 3\label{fig:2a-2}}
+  {\includegraphics[width=0.31\textwidth]{figures/renders/2a_2.jpg}}%
+\hfill
+\subcaptionbox{20 VLPs, depth 6\label{fig:2a-3}}
+  {\includegraphics[width=0.31\textwidth]{figures/renders/2a_3.jpg}}
+\caption{Test 2.a: the bidirectional algorithm with different numbers and lengths of
+virtual light points. The first panel is the cleanest, although it uses the fewest
+virtual lights.}
+\label{fig:2-a}
+\end{figure}
+
+\subsection{Test 2.b --- how often the VLPs are regenerated}
+\Cref{fig:cfr_vlp_close} shows the same scene with new VLPs generated every fixed
+number of iterations: on the left a new set at every iteration, in the second section
+one every ten iterations. The close-up makes the difference clear --- when the same
+set of virtual lights is reused for ten iterations the noise is more marked, while
+regenerating them at every iteration lowers it decisively. Reusing VLPs correlates the
+samples of consecutive frames, and correlated samples do not average down the
+variance the way independent ones do.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{figures/renders/cfr_vlp_close.jpg}
+\caption{Test 2.b, close-up: virtual light points regenerated at every iteration
+(left) and every ten iterations (right).}
+\label{fig:cfr_vlp_close}
+\end{figure}
+
+\section{Test 3 --- against a commercial renderer}
+\label{sec:test3}
+
+The goal of this family is to compare the output of two programs at a fixed execution
+time, with the requirement of delivering a usable image in real time. By real-time
+applications one means software whose correctness depends on the response time; here
+it is not correctness but acceptable accuracy that is at stake, that is, how close the
+image comes to the visual idea of the scene it represents. The word real-time should
+not be confused with its literal translation: depending on the software, the allotted
+response time may be milliseconds, seconds, minutes or hours. In principle every
+application is real-time, since it returns a solution in finite time; the term is used
+when the time available for the result matters more than other properties. This test
+therefore evaluates the possible future applications of a renderer of this kind when a
+predetermined execution time is required.
+
+The commercial software used for the comparison is 3D Studio Max by Autodesk, with the
+V-Ray rendering engine by Chaos Group integrated.
+
+\subsection{Setting up 3D Studio Max}
+A three-dimensional model of the scene was built in 3DS: a box with two spheres in the
+middle. \Cref{fig:interface_3ds} shows the workspace,
+\Cref{fig:3ds_setting} the material editor --- where reflection, refraction and BRDF
+can be edited --- and the global illumination settings, which use two rendering
+algorithms, ``Irradiance Map'' and ``Light Cache''.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.88\textwidth]{figures/renders/interfaccia.jpg}
+\caption{3D Studio Max: the workspace with the test scene.}
+\label{fig:interface_3ds}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{material editor\label{fig:interface_material}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/material_editor.jpg}}%
+\hfill
+\subcaptionbox{global illumination settings\label{fig:interface_gi}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/gi_setting.jpg}}
+\caption{3D Studio Max: settings for materials and global illumination.}
+\label{fig:3ds_setting}
+\end{figure}
+
+In the tests below a temporal step was fixed so that the two methods can be compared at
+the same instant: outputs are confronted after 10 seconds, 1, 2 and 3 minutes. In every
+pair, the left image is the bidirectional renderer on GPU, the right one is
+3D Studio Max.
+
+\subsection{Test 3.a --- the standard box}
+\Cref{fig:3-a} shows the comparison immediately after ten seconds
+(\subref{fig:10sec_test1}): the bidirectional image already has a clear definition,
+while the 3D Studio Max output still has many pixels to compute. After three minutes
+(\subref{fig:3min_test1}) the noise of the first algorithm has practically
+disappeared, while the second still shows traces of it, which would vanish only after
+several more minutes. Many optical effects --- the caustics projected by the glass
+sphere onto the floor and the right wall, for instance --- are present and realistic in
+the bidirectional image and absent in the other, because the Irradiance Map plus Light
+Cache combination does not model them at these settings.
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{10 seconds\label{fig:10sec_test1}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/10sec_test1.jpg}}%
+\hfill
+\subcaptionbox{1 minute\label{fig:1min_test1}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/1min_test1.jpg}}\\[4pt]
+\subcaptionbox{2 minutes\label{fig:2min_test1}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/2min_test1.jpg}}%
+\hfill
+\subcaptionbox{3 minutes\label{fig:3min_test1}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/3min_test1.jpg}}
+\caption{Test 3.a: 3D Studio Max with V-Ray (right in each pair) against the
+bidirectional renderer on GPU (left), at increasing elapsed times.}
+\label{fig:3-a}
+\end{figure}
+
+\subsection{Tests 3.b and 3.c --- mirrors and a single glass sphere}
+In the two following tests a scene with specular walls was used to observe reflection.
+In \Cref{fig:3-b} the caustic reflected on the red specular wall at the left is visible,
+while in the 3D Studio Max image it is barely there. \Cref{fig:3-c} shows a scene with a
+single glass sphere in the middle of the box. In both tests the noise in the right-hand
+images remains very visible, whereas with the bidirectional algorithm it becomes
+practically imperceptible after a few steps.
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{10 seconds\label{fig:10sec_test3}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/10sec_test3.jpg}}%
+\hfill
+\subcaptionbox{1 minute\label{fig:1min_test3}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/1min_test3.jpg}}\\[4pt]
+\subcaptionbox{2 minutes\label{fig:2min_test3}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/2min_test3.jpg}}%
+\hfill
+\subcaptionbox{3 minutes\label{fig:3min_test3}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/3min_test3.jpg}}
+\caption{Test 3.b: specular walls. Bidirectional renderer on the left of each pair,
+3D Studio Max on the right.}
+\label{fig:3-b}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{10 seconds\label{fig:10sec_test5}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/10sec_test5.jpg}}%
+\hfill
+\subcaptionbox{1 minute\label{fig:1min_test5}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/1min_test5.jpg}}\\[4pt]
+\subcaptionbox{2 minutes\label{fig:2min_test5}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/2min_test5.jpg}}%
+\hfill
+\subcaptionbox{3 minutes\label{fig:3min_test5}}
+  {\includegraphics[width=0.48\textwidth]{figures/renders/3min_test5.jpg}}
+\caption{Test 3.c: a single glass sphere. Bidirectional renderer on the left of each
+pair, 3D Studio Max on the right.}
+\label{fig:3-c}
+\end{figure}
+
+\section{Test 4 --- across GPU architectures}
+\label{sec:test4}
+
+This family compares different GPU architectures by counting how many iterations of the
+algorithm each one completes at fixed time steps: 10 seconds, 1, 2 and 3 minutes. The
+architectures are those of \Cref{tab:gpu_specs} --- a laptop consumer card, a
+high-end card of the previous generation, and a high-end card of the current one. In
+\Cref{fig:iters-scaling} the horizontal axis is the elapsed time at which the snapshot
+was taken, the vertical axis the number of iterations performed.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-iters-scaling}
+\caption{Iterations completed within a fixed wall-clock budget, on three scenes and
+three GPUs. The ordering of the cards changes with the scene, which is the point of
+the test.}
+\label{fig:iters-scaling}
+\end{figure}
+
+The three reference scenes are shown in \Cref{fig:test-scenes}.
+
+\begin{figure}[t]
+\centering
+\subcaptionbox{classic Cornell box\label{fig:test_gpu_classic}}
+  {\includegraphics[width=0.31\textwidth]{figures/renders/test_gpu_classic.jpg}}%
+\hfill
+\subcaptionbox{mirrored side walls\label{fig:test_gpu_mirror}}
+  {\includegraphics[width=0.31\textwidth]{figures/renders/test_gpu_mirror.jpg}}%
+\hfill
+\subcaptionbox{Sierpi\'nski gasket, 783 spheres\label{fig:test_gpu_complex}}
+  {\includegraphics[width=0.31\textwidth]{figures/renders/test_gpu_complex.jpg}}
+\caption{The three scenes used in Test 4.}
+\label{fig:test-scenes}
+\end{figure}
+
+\subsection{Test 4.a --- the classic box}
+On the classical Cornell box (\Cref{fig:test_gpu_classic}) the newest GPU reaches about
+5{,}700 executions in three minutes, while the GT 635M and the Quadro FX 3800 settle
+around 2{,}000. The gap is due to the higher clock rate of the GTX 560 Ti, which runs at
+roughly twice the speed of the other two. Note that the laptop 635M behaves slightly
+better than the Quadro, even though it is a laptop part facing a previous-generation
+high-end card.
+
+\subsection{Test 4.b --- mirrored walls}
+With mirrored side walls (\Cref{fig:test_gpu_mirror}) the 635M and the Quadro end up
+with a similar number of executions, 2{,}400 and 2{,}200, but the GTX 560 Ti doubles its
+result with respect to the previous test: 11{,}432 executions instead of 5{,}700. The
+performance of the algorithm therefore changes rapidly with the composition of the
+scene --- specular walls require less computation than diffuse ones, because no virtual
+light is deposited on them and the camera path advances with fewer expensive
+operations --- so at a fixed time budget many more steps are performed, and the
+rendering is correspondingly more reliable.
+
+\subsection{Test 4.c --- the Sierpi\'nski gasket}
+The third scene (\Cref{fig:test_gpu_complex}) is very expensive to compute and contains
+783 spheres, so the number of iterations is much lower than in the previous tests: the
+635M manages only 43 executions in three minutes, the 560 Ti 230, the Quadro FX 3800
+166. It is the Quadro that deserves attention: in the earlier tests it tracked the 635M,
+yet here it detaches from it. The reason is architectural. The relevant component is the
+special function unit, the part of the GPU that executes the ``special'' instructions ---
+sine, cosine, reciprocal, square root --- which this algorithm performs when computing
+the intersections between the spheres and the rays. With many intersections to evaluate,
+the card with more SFUs wins: the GT 635M has only 8, which become an evident bottleneck,
+while the Quadro FX 3800 has 48, and can absorb a much larger flow of special functions.
+
+\subsection{What the four families say}
+\begin{itemize}[leftmargin=1.4em,itemsep=3pt]
+\item \textbf{Quality (Test 1).} At equal work the bidirectional estimator is less
+      noisy, and the advantage shrinks as the sample count grows --- variance, not bias.
+\item \textbf{Configuration (Test 2).} Virtual lights are useful while they are bright:
+      shallow paths and frequent regeneration beat many deep, stale ones.
+\item \textbf{Usefulness (Test 3).} Compared with a production renderer configured for
+      diffuse-dominated global illumination, the implementation delivers a usable image
+      in seconds and produces caustics the reference settings do not.
+\item \textbf{Portability (Test 4).} Throughput is not a property of the algorithm alone;
+      it depends on the scene and on which units of the chip the scene stresses.
+\end{itemize}

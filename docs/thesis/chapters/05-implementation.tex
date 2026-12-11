@@ -1,0 +1,373 @@
+% ===========================================================================
+%  Chapter 5 — Implementation
+% ===========================================================================
+\chapter{Implementation}
+\label{chap:implementation}
+
+This chapter looks at the implementation details of the algorithm and at the
+reasons that led to the choices made.
+
+\section{Environment}
+\label{sec:environment}
+
+Two versions were implemented. The first runs on the CPU with threads, using
+OpenMP; the second runs on the GPU, which is the natural home for this kind of work
+--- the rendered image can be displayed immediately, without moving data between
+the device and the host. The two versions share the same algorithm, so the
+measurements of \Cref{chap:results} compare like with like.
+
+\section{Notes on OpenMP}
+\label{sec:openmp}
+
+OpenMP (Open specification for MultiProcessing) is a cross-platform API for writing
+parallel applications on shared-memory systems. It is supported by several languages
+and operating systems and consists of a set of compiler directives, library routines
+and environment variables. It is designed to be simple and flexible, and to make
+parallelisation of an existing sequential code fast. Detailed information can be
+found in \citet{Terboven2008,Hoeflinger2007,Chapman2008}.
+
+OpenMP uses multithreading: there is one \emph{master thread}, and a number of
+\emph{slave threads} at most equal to the number of cores of the machine. The region
+of code that must be executed in parallel by many threads is marked with a compiler
+directive that creates the threads.
+
+\lstinputlisting[style=pseudo, language={},
+  caption={General form of an OpenMP compiler directive},
+  label={lst:omp-pragma}]{listings/omp-pragma.txt}
+
+The \emph{parallel} construct creates a group of threads and starts the parallel
+execution. A synchronisation barrier is implied at the end of the block: all threads
+wait for the last one before returning to sequential execution. To distribute the
+work, the \emph{work-sharing} constructs are used, of three kinds: \emph{for},
+\emph{sections} and \emph{single}. The construct used here is \emph{for}, where the
+iterations of the loop contained in the block are divided among the threads of the
+group.
+
+\lstinputlisting[style=pseudo, language={},
+  caption={The OpenMP \texttt{for} construct used to split the pixels},
+  label={lst:omp-for}]{listings/omp-for.txt}
+
+\section{Notes on CUDA}
+\label{sec:cuda}
+
+The next paragraphs explain why CUDA was chosen and give an outline of the
+organisation of the technology. The reference used throughout was
+\citet{Sanders2010}.
+
+\subsection{Why CUDA?}
+\label{sec:why-cuda}
+
+In recent years efficient applications have been obtained by using threads ---
+exploiting parallelism rather than relying on faster processors \citep{Garland2008}.
+Development in particular moved strongly towards GPUs, which are far more performant
+than CPUs at single-precision arithmetic and memory operations, because they can use
+thousands of processors at once through parallel threads \citep{Nickolls2010}. This
+possibility created a growing interest in GPU programming. NVIDIA released CUDA
+(Compute Unified Device Architecture) in 2006, which removed the need to drive the
+graphics API indirectly for general-purpose applications, increased the use of GPUs
+for computation and made it possible to develop complex parallel applications
+easily. In 2008 the Khronos Group released OpenCL (Open Computing Language), an open
+standard that exploits parallelism across different platforms and is a useful tool
+for portability.
+
+A multi-platform standard, however, can be paid for in performance: no single
+configuration can be optimal on every architecture, and in computer graphics real-time
+performance is a hard requirement. Fang \citep{Fang2011} analyses the two frameworks
+and tries to establish where CUDA is preferable to OpenCL and vice versa; on a fair
+comparison the results show no large difference. Karimi \citep{Karimi2010} observes
+that, running two identical kernels --- the routines executed on the cores of the GPU
+--- the data transfer to and from the device makes little difference, while the actual
+execution of the kernel is faster with CUDA. CUDA was therefore chosen here, also
+considering the familiarity with the environment and the hardware available.
+
+\subsection{CUDA in brief}
+\label{sec:cuda-basics}
+
+CUDA allows the GPU to execute software written in C, C++, Fortran and other
+languages. A CUDA program invokes \emph{kernels}, which are executed in parallel by
+threads. The CUDA compiler organises kernels into blocks of threads and grids of
+blocks: the GPU instantiates a kernel inside a grid of blocks of parallel threads,
+and every thread inside a block executes the same instance of the code contained in
+the kernel. Each thread can identify itself through a \emph{thread ID}. The reason for
+grouping threads into blocks is to let them cooperate and share a common memory, and
+each block has a \emph{block ID}. Blocks may be 1D, 2D or 3D, but all the blocks of a
+grid have the same shape. A grid is an array of thread blocks that execute the same
+kernel, read and write global memory, and synchronise with each other through kernel
+launches; grids may be 1D or 2D, an organisation that simplifies memory references
+when working with multidimensional data (\Cref{fig:cuda-hierarchy}).
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-cuda-hierarchy}
+\caption{The CUDA execution hierarchy: a grid of blocks of threads, all executing the
+same kernel. The coordinates of a thread inside its block and of the block inside the
+grid identify it uniquely.}
+\label{fig:cuda-hierarchy}
+\end{figure}
+
+Every thread owns a private area of memory, its \emph{registers}. Every block of
+threads owns an area reserved for the threads of that block, used mostly as shared
+memory for communication between threads and for shared results. The grid has access
+to the global memory of the whole GPU (\Cref{fig:cuda-memory}).
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-cuda-memory}
+\caption{Memory scope follows the execution scope: registers per thread, shared
+memory per block, global and constant memory per grid. The distance from the compute
+unit is also the latency.}
+\label{fig:cuda-memory}
+\end{figure}
+
+Threads execute as follows: the GPU runs one or more grids of threads; a streaming
+multiprocessor (SM) runs one or more blocks; a CUDA core inside the SM runs the
+threads; the SM executes groups of 32 threads, called \emph{warps}.
+
+\subsection{The Fermi architecture}
+\label{sec:fermi}
+
+The GPU architecture called Fermi contains three billion transistors and up to 512
+CUDA cores. A CUDA core executes one floating-point or integer operation per clock
+per thread; the cores are organised into 16 SMs of 32 cores each, and the chip
+supports up to 6\,GB of GDDR5 DRAM (\Cref{fig:cuda-sm}).
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-cuda-sm}
+\caption{One streaming multiprocessor of the generation used for the measurements:
+32 CUDA cores, each with an ALU and an FPU, 16 load/store units, four special
+function units and a single dispatch unit that issues instructions for a whole warp
+at a time.}
+\label{fig:cuda-sm}
+\end{figure}
+
+The third-generation SMs introduce many architectural innovations that make the SM
+very efficient but also more programmable. Each SM contains 32 CUDA processors, and
+each CUDA processor contains an \emph{ALU} (arithmetic logic unit) and an \emph{FPU}
+(floating point unit). A new mechanism for fused operations, \emph{FMA} (fused
+multiply-add), performs multiplication and addition in double precision without
+introducing rounding error and loss of precision. Each SM owns 16 \emph{load/store}
+units, which store and fetch data from and to the DRAM. The \emph{SFU} units on the
+right of \Cref{fig:cuda-sm} execute operations such as sine, cosine, reciprocal and
+square root; each SFU executes one instruction per thread per clock. The SFU mechanism
+is completely decoupled from the dispatch unit, so that dispatch can drive other
+executions while the SFU is busy. The NVIDIA white paper describes the details of the
+operations performed by the GPU \citep{NVIDIA2009}; see also
+\citet{Wittenbrink2011}.
+
+\subsection{Using CUDA}
+\label{sec:cuda-usage}
+
+With CUDA the sequential or non-parallelisable sections of the code run on the CPU,
+the \emph{host}, and the parallel ones on the \emph{device}, the GPU. A GPU thread is
+much lighter than a CPU thread, so creating one is cheap, but full efficiency
+requires thousands of them. A \emph{kernel} is a function called by the host and
+executed on the device; kernels run on a \emph{grid} made of \emph{blocks} of threads.
+Grids can be 1D or 2D, blocks 1D, 2D or 3D, and all blocks of a grid have the same
+structure.
+
+Memory is allocated with \texttt{cudaMalloc()}, which reserves space in the global
+memory of the GPU and returns the pointer of the allocated object and its size;
+\texttt{cudaFree()} releases it, given the pointer of the object to remove. Data is
+moved with \texttt{cudaMemcpy()}, which needs the destination pointer, the source
+pointer, the number of bytes and the kind of transfer
+(\texttt{HostToDevice}, \texttt{DeviceToHost}, \texttt{DeviceToDevice}). Functions
+must declare where they are executed (\Cref{tab:cuda_function}).
+
+\begin{table}[t]
+\centering
+\small
+\begin{tabular}{lll}
+\toprule
+\textbf{Declaration} & \textbf{Executed on} & \textbf{Called from}\\
+\midrule
+\texttt{\_\_device\_\_ float DeviceFunc()} & device & device\\
+\texttt{\_\_global\_\_ void KernelFunc()}  & device & host\\
+\texttt{\_\_host\_\_ float HostFunc()}     & host   & host\\
+\bottomrule
+\end{tabular}
+\caption{CUDA function qualifiers.}
+\label{tab:cuda_function}
+\end{table}
+
+Every kernel launch is accompanied by an execution configuration, which defines the
+grid and the number of threads per block.
+
+\lstinputlisting[style=cuda,
+  caption={Execution configuration of a kernel: a $2 \times 2$ grid of blocks, each
+           block $4 \times 2 \times 2$ threads},
+  label={lst:conf_kernel}]{listings/cuda-config.txt}
+
+\section{Notes on OpenGL}
+\label{sec:opengl}
+
+OpenGL was chosen for graphical output because it pairs perfectly with CUDA
+\citep{Shreiner2007,Angel2008,Carr1997}. It is useful here for two reasons: the whole
+application can be written in one language, C, and there is immediate feedback on the
+behaviour of the algorithm. Otherwise the image would only be available at the end of
+the execution, which for long runs --- complex scenes, or, as here, no stopping
+condition --- would be counter-productive. Using OpenGL also avoids the overhead of
+moving data between host and device: CUDA maps the OpenGL buffer directly into CUDA
+memory with \texttt{cudaGLMapBufferObject()}, so no copy is needed; one only creates a
+special pointer, a Pixel Buffer Object (PBO), and passes it to the function. The macro
+steps of a CUDA rendering loop are:
+\begin{enumerate}[leftmargin=1.6em,itemsep=1pt]
+\item allocate an OpenGL buffer of the size of the image;
+\item allocate a texture of the size of the image;
+\item call \texttt{cudaGLMapBufferObject()};
+\item write the image from CUDA into the mapped OpenGL buffer;
+\item unmap the OpenGL buffer;
+\item set the texture coordinates and display the image.
+\end{enumerate}
+
+\section{Bidirectional path tracing}
+\label{sec:bidirectional_5}
+
+In both the CPU and the GPU version the image is analysed pixel by pixel, with an
+independent flow of execution for each one: the problem is naturally parallel,
+because every thread can act independently of the others. The partition of the image
+is shown in \Cref{fig:thread_div}, where each thread --- a wiggled arrow --- is in
+charge of one pixel.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-thread-per-pixel}
+\caption{Assignment of the pixels to the threads. The image is decomposed into
+independent work units; only the accumulation of the final value requires any
+coordination.}
+\label{fig:thread_div}
+\end{figure}
+
+\subsection{Virtual light points}
+\label{sec:vlp}
+
+The implementation introduces \emph{virtual light points} (VLP). A VLP is a point of
+the scene struck during light tracing (\Cref{fig:vlp_1}) which, as the name suggests,
+is then treated exactly as if it were a light source (\Cref{fig:vlp_2}). Since these
+points receive light directly from the sources, the contribution they give to the
+scene is taken into account --- which is plausible, because global illumination rests
+on the idea that every point, with the emissivity and the material of the object it
+belongs to, emits a brightness that interacts with all the others. VLPs can be fixed
+on a light path to be connected to the paths generated by path tracing, as shown in
+\Cref{fig:bdpt-combinations}, and optimised as in \Cref{fig:bdpt-reuse}. The
+technique is described in \citet{Georgiev2010}.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-vlp-generate}
+\caption{Creation of the virtual light points: the light path walks through the
+scene and every diffuse vertex it touches is stored with the power it carries.}
+\label{fig:vlp_1}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-vlp-connect}
+\caption{Computing the contribution of each VLP: a shadow ray from the shading point
+to the virtual light decides whether the contribution survives.}
+\label{fig:vlp_2}
+\end{figure}
+
+\subsection{The main routines}
+\label{sec:routines}
+
+The execution starts with \texttt{LightRendering()}, which builds the light paths
+leaving from the sources and computes the nearest intersection of each ray with the
+objects of the scene.
+
+\lstinputlisting[style=pseudo,
+  caption={\texttt{Light\_Rendering()}: sampling the emitters},
+  label={lst:light-rendering}]{listings/light-rendering.txt}
+
+\texttt{RadianceLightTracing()} generates the random walks of the light tracing;
+every point hit in the scene is stored in a data structure that becomes the container
+of the VLPs. The length of the paths and their number are decided beforehand, and
+determine how many times the function runs.
+
+\lstinputlisting[style=pseudo,
+  caption={\texttt{RadianceLightTracing()}: depositing the virtual light points},
+  label={lst:radiance-lighttracing}]{listings/radiance-light-tracing.txt}
+
+Sequentially to \texttt{LightRendering()}, the path tracing routine runs: it analyses
+the image pixel by pixel, computes the nearest intersection and calls the function
+that evaluates the radiance.
+
+\lstinputlisting[style=pseudo,
+  caption={\texttt{Path\_Rendering()}: one thread per pixel},
+  label={lst:path-rendering}]{listings/path-rendering.txt}
+
+\texttt{RadiancePathTracing()} generates the random walks and evaluates the radiance
+values, as classical path tracing does; when the material of the hit point is diffuse,
+\texttt{SampleLights()} is called.
+
+\lstinputlisting[style=pseudo,
+  caption={\texttt{RadiancePathTracing()}: the camera-side walk},
+  label={lst:radiance-pathtracing}]{listings/radiance-path-tracing.txt}
+
+\texttt{SampleLights()} is the key function of the bidirectional method: it computes
+both the contributions of the real light sources and the contributions of the virtual
+light points stored during the light tracing.
+
+\lstinputlisting[style=pseudo,
+  caption={\texttt{SampleLights()}: gathering from emitters and VLPs},
+  label={lst:samplelights}]{listings/sample-lights.txt}
+
+The image obtained is the contribution of one step in the computation of the flux at
+each pixel.
+
+\section{The rewrite: one kernel, three backends}
+\label{sec:rewrite}
+
+The code that accompanies this edition is not the 2013 executable. Between 2013 and
+2025 the project was restructured around a single idea that the original
+implementation already pointed at: the light transport should be written once and
+compiled for every device.
+
+\subsection{What changed}
+\sloppy
+\begin{itemize}[leftmargin=1.4em,itemsep=3pt]
+\item \textbf{A portable kernel.} \texttt{src/kernel/} contains the renderer as
+      header-only code that compiles unchanged as C99, C++14, CUDA and Metal Shading
+      Language. Per-language qualifiers, vector types and math helpers are isolated in
+      \texttt{rt\_platform.h}, so the integrator itself has no backend-specific line.
+\item \textbf{Three backends, one shape.} \texttt{src/backends/cpu} is a reference
+      renderer (OpenMP, optional), \texttt{src/backends/cuda} the NVIDIA port, and
+      \texttt{src/backends/metal} the macOS/Metal port with an interactive window,
+      written in the Metal Shading Language \citep{Apple2024MSL}. The
+      CPU renderer is the ground truth: GPU output is compared against it.
+\item \textbf{Explicit passes.} \texttt{rt\_integrator.h} keeps the two passes of
+      \Cref{sec:routines} --- a light pass that deposits virtual point lights and a
+      camera pass that gathers them --- with named constants
+      (\texttt{RT\_DEFAULT\_MAX\_LIGHT\_DEPTH},
+      \texttt{RT\_DEFAULT\_VIRTUAL\_LIGHT\_COUNT}) instead of magic numbers.
+\item \textbf{Reproducible sampling.} Randomness comes from PCG streams seeded per
+      pixel and per frame (\texttt{rt\_rng.h}), so the same seed gives the same image
+      on every backend up to floating-point differences.
+\item \textbf{Data-driven scenes.} Scenes are \texttt{.scn} text files, 24 of them in
+      the repository, rather than hard-coded spheres; the built-in Cornell box is a
+      fallback.
+\item \textbf{Tests.} Every kernel module has unit tests that run without a GPU
+      (\texttt{make test}), and a regression test checks that the light pass keeps
+      virtual lights of every emitter --- a bug the 2013 version did not catch.
+\end{itemize}
+\fussy
+
+\subsection{What the rewrite says about the original choices}
+The argument of \Cref{sec:why-cuda} was, in 2013, a choice between two ways of
+reaching the same hardware. It has aged well in one respect and badly in another.
+Vendor lock-in no longer matters much, because the portability layer that made it
+matter --- the need to write the kernel twice --- has been replaced by source-level
+portability across C, CUDA and Metal. What remains true is the substance: the
+algorithm is a warp-friendly, embarrassingly parallel per-pixel problem whose
+performance is dominated by memory access patterns and by the cost of the special
+function units used in sphere intersections, exactly the effect measured in
+\Cref{sec:test4}.
+
+What would be done differently today is worth naming: hardware ray-tracing
+interfaces --- NVIDIA RTX and OptiX \citep{NVIDIA2023OptiX}, Direct3D~12 and Vulkan
+ray queries \citep{AkenineMoller2019} --- accelerate the
+bounding-volume traversal that the 2013 code performed by brute force; multiple
+importance sampling \citep{Veach1997} would replace the hand-set weights of
+\Cref{eq:bdpt-weights}; and reservoir or spatial-reuse sampling would replace the
+fixed-size VLP buffer, which is the main quality/cost knob of the current design.
+None of these change the estimator, only its variance and its throughput.

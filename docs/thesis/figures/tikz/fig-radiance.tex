@@ -1,0 +1,24 @@
+% Radiance: dA, x, normal, theta, cone d omega
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \fill[ink!6] (-1.9,-0.75) -- (0.7,-0.75) -- (1.6,0.05) -- (-1.0,0.05) -- cycle;
+  \draw[wall] (-1.9,-0.75) -- (0.7,-0.75) -- (1.6,0.05) -- (-1.0,0.05) -- cycle;
+  \node at (-1.55,-0.38) {$\mathrm{d}A$};
+  \coordinate (x) at (-0.1,-0.35);
+  \fill[vertex] (x) circle (1.6pt) node[below left=1pt and 1pt] {$\vect{x}$};
+  % normal
+  \draw[normal vec] (x) -- ++(0,2.9) node[right=1pt, above=1pt] {$\vect{n}_{\vect{x}}$};
+  % cone of directions
+  \draw[eye ray cont] (x) -- ++(66:3.1);
+  \draw[eye ray cont] (x) -- ++(34:3.1);
+  \draw[eye ray, line width=1pt] (x) -- ++(50:3.45);
+  \begin{scope}[shift={(50:3.45)}]
+    \draw[draw=ink!55, fill=white, rotate=-8] (0,0) ellipse (0.44cm and 0.15cm);
+  \end{scope}
+  \node[right=3pt] at ($(x)+(50:3.62)$) {$\mathrm{d}\vect{\omega}$};
+  \node[above left=0pt and -1pt] at ($(x)+(58:2.1)$) {$\vect{\omega}$};
+  % angle theta between normal and omega
+  \draw[construction] ($(x)+(90:1.5)$) arc (90:50:1.5);
+  \node at ($(x)+(70:1.72)$) {$\theta$};
+  \node[note, align=center, anchor=north west] at (1.05,-1.05)
+       {$\mathrm{d}A^{\perp}=\mathrm{d}A\cos\theta$};
+\end{tikzpicture}

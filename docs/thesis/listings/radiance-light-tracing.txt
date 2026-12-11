@@ -1,0 +1,20 @@
+RadianceLightTracing()
+    for depth
+        if depth > maxdepth return
+        hit_point <- get_Intersection(Sphere, LightPoint)
+        if hit_point = NULL return        // no other intersection in the scene
+
+        if hit_point.Material == Diffuse
+            SavePoint()                   // store a VirtualLightPoint
+            NextRay(Diffuse)
+        end if
+
+        if hit_point.Material == Specular
+            DotProduct()
+            NextRay(Specular)
+        else                              // glass
+            ComputeReflectionRefraction()
+            NextRay(Glass)
+        end if
+    end for
+end

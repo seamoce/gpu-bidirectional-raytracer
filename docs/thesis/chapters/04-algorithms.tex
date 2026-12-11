@@ -1,0 +1,265 @@
+% ===========================================================================
+%  Chapter 4 — Algorithms
+% ===========================================================================
+\chapter{Algorithms}
+\label{chap:algorithms}
+
+This chapter turns the methods of \Cref{chap:methods} into procedures. The
+emphasis is on ray tracing, path tracing and bidirectional path tracing, the three
+algorithms that the implementation of \Cref{chap:implementation} is built around.
+The listings are written as language-neutral pseudocode; the names of the
+subroutines match those used in the source repository so that the two can be read
+side by side.
+
+\section{Ray casting}
+\label{sec:raycasting-algo}
+
+Before ray tracing, ray casting. Introduced by Appel \citep{Appel1968} in 1968, the
+algorithm shoots one ray per pixel into the scene (\Cref{fig:raycasting}) and
+determines the colour of that pixel from the object visible along the ray: for each
+ray, the object met first. If more than one object lies on the half-line, only the
+nearest one is considered, because the visibility of the others is necessarily
+occluded.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-raycasting}
+\caption{Ray casting. Left: a primary ray is launched through the centre of a
+pixel. Right: the ray is intersected with every primitive of the scene and only the
+smallest $t_{\mathrm{hit}}$ survives.}
+\label{fig:raycasting}
+\end{figure}
+
+The colour of the first object hit is computed from the material and light
+properties of the scene, with the shading models already discussed.
+
+\lstinputlisting[style=pseudo,
+  caption={Pseudocode of the ray casting algorithm},
+  label={lst:raycasting}]{listings/raycasting.txt}
+
+The colour of a surface is obtained with the classical shading models of computer
+graphics. The limitation is that the ray is neither reflected nor refracted, so the
+image cannot be accurate; Whitted \citep{Whitted1980} understood that those paths
+had to be followed further.
+
+\section{Ray tracing}
+\label{sec:raytracing-algo}
+
+Ray tracing synthesises an image by following the light paths that pass through the
+pixels of the image plane and simulating their interaction with the objects of the
+scene. The result is markedly better than plain ray casting, at a much higher
+computational cost. This class of algorithms belongs to contexts where time is not
+the binding constraint --- film effects, for instance --- and is poorly suited to
+real-time applications such as games, although the boundary has moved a great deal
+since.
+
+A few preliminary notions are needed. The algorithm must intersect a ray with a
+scene seen as a set of geometric primitives. A ray is $R(t) = \vect{o} + t\vect{d}$,
+with origin $\vect{o}$, direction $\vect{d}$ and parameter $0 \le t \le t_{\max}$,
+where $t_{\max}$ is the \emph{maximum length} within which intersections are
+sought. Only objects at a distance $t_{\mathrm{hit}} < t_{\max}$ can produce a
+valid intersection. This is the visibility problem of \Cref{def:visibility} again.
+
+\lstinputlisting[style=pseudo,
+  caption={Pseudocode of Whitted's recursive ray tracing},
+  label={lst:raytracing}]{listings/raytracing.txt}
+
+Intuitively, the effect of shadows is obtained by shooting the \emph{shadow rays}
+that determine which points are occluded with respect to each light source, and
+hence in shadow. Whitted's ray tracing therefore generates, besides the
+\emph{primary rays} that leave the point of view, the \emph{secondary rays} that
+bring reflection, refraction and shadows into the computation. Because the rays are
+followed along their path, the nature of the algorithm is \emph{recursive}.
+
+\Cref{fig:raytracing} shows a scene with a set of primitives, two light sources and
+one camera. In case \textbf{a} a primary ray leaves the camera and hits an object.
+In \textbf{b}, once the surface is reached, shadow rays are sent to the sources to
+establish whether the point is visible from them (the visibility function
+\eqref{eq:visibility}). In \textbf{c} the reflection of the glass object on the
+table is computed by tracing another ray in the reflection direction, which in turn
+requires two more shadow rays. In \textbf{d}, after the reflected ray, the
+refraction direction is computed and a refracted ray is traced recursively, with its
+own shadow rays.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-raytracing}
+\caption{Whitted ray tracing on a small scene: (a) primary ray, (b) shadow rays
+from the hit point, (c) a recursive reflection with its own shadow rays, (d) a
+recursive refraction.}
+\label{fig:raytracing}
+\end{figure}
+
+The advantage of classical ray tracing is that, being based on physical laws, it
+renders shadows, reflections and refractions that previous algorithms could not
+produce at all; it is simple to implement and naturally parallel, since every ray
+can be processed independently. The disadvantage is that it computes
+inter-reflections and refractions inaccurately, because it does not evaluate complex
+BRDFs: it is not truly photorealistic, since that would require solving the
+rendering equation exhaustively. This is why distributed ray tracing
+\citep{Cook1984a}, path tracing, light tracing --- introduced by Arvo
+\citep{Arvo1986} --- and bidirectional path tracing \citep{Lafortune1993} exist:
+they attack the rendering equation with Monte Carlo.
+
+\section{Radiosity}
+\label{sec:radiosity-algo}
+
+The model for diffuse light introduced in \emph{Modelling the interaction of light
+between diffuse surfaces} \citep{Goral1984} moves the attention from direct
+reflections to an accurate analysis of the cumulative effect of inter-reflections
+between the objects of the scene. The first algorithms in this field dealt with heat
+radiation inside engines and other enclosures, and were later transposed to the
+diffusion of light. One computes how much of the energy emitted or reflected by each
+surface reaches every other surface, to be reflected or absorbed again. Part of the
+reflected portion comes back to the original surface and modifies its brightness,
+which leads to a succession of corrections, implemented as the iterative solution of
+a suitable linear system. The solution gives the brightness of every surface as a
+consequence of the illumination it receives directly from the sources and indirectly
+from the light diffused by the other surfaces. The total luminous power of a surface,
+emitted and reflected, is the \emph{radiosity}.
+
+The method subdivides the surfaces into patches of uniform brightness and solves
+iteratively for the brightness of each patch produced by direct light and by the
+light diffused by the others. Each iteration adds to every element the brightness
+diffused by the others, so in the first steps the global brightness is too low ---
+the contributions of the elements not yet considered are missing --- and a
+correction procedure is applied to accelerate the convergence and recover the initial
+loss.
+
+\section{Path tracing}
+\label{sec:path-tracing-algo}
+
+The path tracing algorithm samples the same pixel many times with a random
+distribution to compute the flux. The result is noisy, and the noise progressively
+disappears as the number of samples grows, because the values computed at each step
+are integrated into a single colour. The same sampling makes it possible to simulate
+effects such as depth of field, extended --- not punctual --- light sources, and
+unusual BRDFs.
+
+From a point of view in the scene, the algorithm generates rays at randomly,
+consistently with the BRDF, using Monte Carlo. The possible intersection with an
+object is evaluated, a new random ray is generated, and the process continues until
+the destination of the new ray is a light source or no other object is hit. Thanks
+to \cref{eq:stimatore_path} the whole area of the rays does not have to be computed
+during the recursion; were the estimation repeated over the incoming directions as
+well, the number of paths to evaluate would grow exponentially, as \cref{eq:flusso:radiance}
+suggests. Because the walk is random the image is very noisy at the beginning, but
+repeated execution reduces the noise until it becomes imperceptible
+(\Cref{fig:pathtracing}).
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-pathtracing}
+\caption{Path tracing: the same pixel is sampled many times, each time following a
+different random walk. The average of the samples is the value written to the
+frame buffer.}
+\label{fig:pathtracing}
+\end{figure}
+
+\lstinputlisting[style=pseudo,
+  caption={Pseudocode of the path tracing algorithm},
+  label={lst:pathtracing}]{listings/pathtracing.txt}
+
+\subsection{Russian roulette in the algorithm}
+\label{sec:rr-algo}
+
+When a photon hits a surface, part of the light is absorbed and the rest is
+reflected. Bouncing from surface to surface, the transported energy decreases until
+it no longer gives a sensible contribution and need not be computed any more.
+Russian roulette builds on exactly this observation: with a probability $p$ of
+contributing nothing further, the idea is to examine the reflections a light particle
+undergoes and decide, from a certain point on, whether to discard the path. It is
+used as a STOP condition, to obtain an acceptable path length and an unbiased result.
+
+\section{Light tracing}
+\label{sec:light-tracing-algo}
+
+Recursive ray tracing does not reproduce correctly scenes containing mirrors or
+lenses: shadow rays are sent directly towards the source and therefore do not follow
+the real path of the light, which undergoes refractions and reflections. The result
+is that light reflected by a mirror casts no shadow, and the shadows of
+semi-transparent objects show no refraction.
+
+A still graver error appears in scenes with lenses that focus light onto a surface,
+creating small zones of high brightness called \emph{caustics} --- the moving
+patches of light and shadow one sees on the seabed near the shore. Caustics are very
+bright and very narrow, so they produce a steep brightness gradient; to display them
+correctly those areas must be reached by many rays, which is generally not the case,
+especially for sub-pixel caustics. Adaptive sub-sampling does not necessarily help:
+if the caustic is smaller than a pixel, the adaptive procedure is likely not to
+notice it at all.
+
+The remedy is a variant of ray tracing, introduced in \emph{Backward ray tracing}
+\citep{Arvo1986}, in which the paths are generated from the light sources towards
+the observer (\Cref{fig:lighttracing}).
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-lighttracing}
+\caption{Light tracing: paths are shot from the source, and every vertex they create
+is a candidate emitter whose contribution to a pixel is estimated with a shadow ray
+towards the eye.}
+\label{fig:lighttracing}
+\end{figure}
+
+\lstinputlisting[style=pseudo,
+  caption={Pseudocode of the light tracing algorithm},
+  label={lst:lighttracing}]{listings/lighttracing.txt}
+
+\section{Bidirectional path tracing}
+\label{sec:bdpt-algo}
+
+Tracing the whole method backwards, starting from the light sources, is not
+desirable either: before tracing them one does not know which rays will pass through
+the pixels of the view plane, so a great number of rays would be traced and finally
+thrown away. Backward tracing is however the perfect complement of forward tracing.
+
+Bidirectional path tracing combines the two approaches in a single algorithm. It
+generates paths that start both from the light sources and from the point of view,
+and connects the two families to obtain a more accurate estimate of the radiance,
+keeping the advantages of each. The algorithm was developed independently by
+Lafortune \citep{Lafortune1996} and Veach \citep{Veach1995}.
+
+The idea is to generate two different paths and to estimate the flux through a pixel
+with Monte Carlo:
+\begin{itemize}[leftmargin=1.4em,itemsep=3pt]
+\item an eye path is traced from a point $\vect{y}_0$ on a surface visible through
+      the pixel; with length $k$ it is the sequence
+      $\vect{y}_0,\vect{y}_1,\dots,\vect{y}_k$, and $k$ is controlled by Russian
+      roulette through the PDF that decides whether the path continues;
+\item a light path of length $l$ is generated from a source,
+      $\vect{x}_0,\vect{x}_1,\dots,\vect{x}_l$, with its own probability distribution.
+\end{itemize}
+Joining the two end points --- $\vect{y}_k$ of the eye path with $\vect{x}_l$ of the
+light path --- gives a path of length $k+l+1$.
+
+The paths can be joined in several ways (\Cref{fig:bdpt-combinations}): a path of
+total length three may come from a light path of length two and an eye path of length
+zero, from the opposite assignment, or from two paths of length one.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-bdpt-combinations}
+\caption{Three different combinations of an eye path and a light path that produce
+the same total path length.}
+\label{fig:bdpt-combinations}
+\end{figure}
+
+In the implementation used in this thesis it is not only the end points that are
+connected: \emph{every} vertex of the light path is connected with \emph{every}
+vertex of the eye path (\Cref{fig:bdpt-reuse}). The resulting estimator remains
+correct --- this is proved at length in Veach's dissertation \citep{Veach1997} ---
+and it reuses samples that a plain path tracer would throw away.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-bdpt-reuse}
+\caption{Sub-path reuse. Each vertex deposited by the light path becomes a virtual
+light point that every eye-path vertex can query, which multiplies the number of
+candidate paths obtained from two random walks.}
+\label{fig:bdpt-reuse}
+\end{figure}
+
+\lstinputlisting[style=pseudo,
+  caption={Pseudocode of the bidirectional path tracing algorithm},
+  label={lst:bdpt}]{listings/bdpt.txt}

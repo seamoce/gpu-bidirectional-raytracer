@@ -1,0 +1,12 @@
+SampleLights(hit_point)
+    for each light
+        SampleSphere(seeds, getrandom())      // point on the emitting sphere
+        ShadowRay(hit_point, light)           // trace from the light to the point
+        ComputeRadiance()
+    end for
+
+    for each VirtualLightPoint
+        ShadowRay(hit_point, vlp)             // the VLP behaves as an emitter
+        ComputeRadiance()
+    end for
+end

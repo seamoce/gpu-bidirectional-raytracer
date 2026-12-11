@@ -1,0 +1,76 @@
+% ---------------------------------------------------------------------------
+%  styles.tex — shared TikZ styles so every diagram in the thesis looks alike.
+%  Colour semantics used throughout:
+%    blue  (accent)  = camera / eye transport, gathering
+%    amber (warm)    = light transport, shooting
+%    grey  (dashed)  = shadow / visibility rays
+% ---------------------------------------------------------------------------
+
+\tikzset{
+  >=Latex,
+  every node/.style={font=\sffamily\scriptsize, text=ink},
+  % --- rays -----------------------------------------------------------------
+  eye ray/.style    ={draw=accent, line width=0.9pt, ->},
+  eye ray cont/.style={draw=accent, line width=0.9pt},
+  light ray/.style  ={draw=warm, line width=0.9pt, ->},
+  light ray cont/.style={draw=warm, line width=0.9pt},
+  shadow ray/.style ={draw=ink!55, line width=0.7pt, dashed, ->},
+  probe ray/.style  ={draw=ink!45, line width=0.6pt, densely dotted},
+  construction/.style={draw=ink!35, line width=0.5pt},
+  normal vec/.style ={draw=ink!70, line width=0.7pt, ->},
+  % --- geometry ---------------------------------------------------------------
+  wall/.style       ={draw=ink!60, fill=ink!6, line width=0.7pt},
+  mirror wall/.style={draw=accent!70, fill=accent!12, line width=0.7pt},
+  diffuser/.style   ={draw=warm!80, fill=warm!25, line width=0.7pt},
+  glass/.style      ={draw=accent!60, fill=accent!8, line width=0.7pt},
+  surface/.style    ={draw=ink!65, fill=ink!8, line width=0.7pt},
+  image plane/.style={draw=ink!60, fill=white, line width=0.7pt},
+  % --- markers ----------------------------------------------------------------
+  hit point/.style  ={circle, draw=ink, fill=white, inner sep=1.4pt},
+  eye point/.style  ={circle, draw=accent, fill=accent, inner sep=1.7pt},
+  vlp/.style        ={circle, draw=warm!80!black, fill=warm!55, inner sep=1.9pt},
+  light point/.style={circle, draw=warm!80!black, fill=warm, inner sep=1.6pt},
+  vertex/.style     ={circle, fill=ink, inner sep=1.1pt},
+  % --- annotations ------------------------------------------------------------
+  note/.style       ={text=ink!75, align=center},
+  boxlabel/.style   ={draw=ink!30, fill=white, rounded corners=2pt,
+                      inner sep=3pt, text=ink},
+}
+
+% --- Small sans tag used inside diagram nodes -------------------------------
+\newcommand{\vtag}[1]{\textnormal{\sffamily\tiny\textcolor{ink!70}{#1}}}
+
+% --- Cornell-box cross section ---------------------------------------------
+% Usage: \node (box) at (0,0) {\cornellbox{<width>}{<height>}};
+\newcommand{\cornellbox}[2]{%
+  \begin{tikzpicture}[baseline=(box.base)]
+    \def\w{#1}\def\h{#2}
+    \coordinate (box) at (0,0);
+    \draw[wall]        (-\w/2,-\h/2) -- (-\w/2,\h/2);
+    \draw[wall]        ( \w/2,-\h/2) -- ( \w/2,\h/2);
+    \draw[wall]        (-\w/2,-\h/2) -- ( \w/2,-\h/2);
+    \draw[wall]        (-\w/2,\h/2) -- ( \w/2,\h/2);
+    \draw[diffuser]    (-0.16*\w, \h/2-0.045*\h) -- (0.16*\w, \h/2-0.045*\h)
+                        [line width=2.4pt, draw=warm!70];
+  \end{tikzpicture}%
+}
+
+% --- Eye / camera glyph -----------------------------------------------------
+\newcommand{\eyeglyph}[1][]{%
+  \begin{scope}[#1]
+    \draw[draw=accent, line width=0.8pt, fill=accent!10]
+      (-0.16,0) .. controls (-0.06,0.12) and (0.06,0.12) .. (0.16,0)
+      .. controls (0.06,-0.12) and (-0.06,-0.12) .. (-0.16,0) -- cycle;
+    \fill[accent] (0,0) circle (0.05);
+  \end{scope}%
+}
+
+% --- Small sphere with a material hint -------------------------------------
+\newcommand{\spheredraw}[3][]{% #1 options, #2 radius, #3 style
+  \draw[#3, #1] (0,0) circle (#2);
+}
+
+% --- Axis helper for the schematic scenes ----------------------------------
+\newcommand{\normalarrow}[3][]{% #1 options, #2 from, #3 length
+  \draw[normal vec, #1] #2 -- ++(#3);
+}

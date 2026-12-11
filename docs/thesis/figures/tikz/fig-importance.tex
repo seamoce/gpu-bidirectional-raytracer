@@ -1,0 +1,29 @@
+% Importance field: eye, image plane, accepted cone S
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \begin{scope}[shift={(0,0)}]
+    \eyeglyph[scale=1.7]
+    \node[above=4pt, note] at (0,0.2) {$\vect{x}_{\mathrm{eye}}$};
+  \end{scope}
+  % image plane
+  \begin{scope}[shift={(1.5,0)}]
+    \draw[image plane, fill=white] (-0.1,-1.15) rectangle (0.1,1.15);
+    \foreach \i in {-0.95,-0.6,-0.25,0.25,0.6,0.95}
+      \draw[draw=ink!25, line width=0.4pt] (-0.1,\i) -- (0.1,\i);
+    \fill[accent!40, draw=accent, line width=0.7pt] (-0.1,-0.25) rectangle (0.1,0.25);
+    \node[below=2pt, note] at (0,-1.2) {pixel};
+  \end{scope}
+  % accepted cone
+  \draw[eye ray cont] (1.6,0.25) -- (4.9,1.55);
+  \draw[eye ray cont] (1.6,-0.25) -- (4.9,-1.35);
+  \draw[eye ray] (1.6,0.0) -- (4.9,0.12);
+  \draw[eye ray cont] (1.6,0.12) -- (4.9,0.9);
+  \draw[eye ray cont] (1.6,-0.12) -- (4.9,-0.68);
+  % scene surface
+  \fill[ink!8, draw=ink!60, line width=0.7pt]
+    (4.9,-1.6) .. controls (5.2,-0.5) and (5.2,0.6) .. (4.9,1.7)
+    -- (5.6,1.7) .. controls (5.9,0.6) and (5.9,-0.5) .. (5.6,-1.6) -- cycle;
+  \node[right=1pt, note] at (5.7,1.5) {scene};
+  \fill[vlp] (4.97,0.12) circle (2.2pt);
+  \node[boxlabel, align=center] at (2.6,-2.0)
+    {$S$ \,--- the set of rays that pass through the pixel};
+\end{tikzpicture}

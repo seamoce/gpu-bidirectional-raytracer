@@ -1,0 +1,9 @@
+Path_Rendering()
+    for each pixel x
+        #pragma omp for                   // one thread per pixel
+        for each pixel y
+            getIntersection(Sphere, Camera)
+            RadiancePathTracing(Ray)
+        end for
+    end for
+end

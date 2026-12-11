@@ -1,0 +1,33 @@
+% CUDA memory scopes
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \begin{scope}
+    \draw[draw=ink!50, fill=ink!5, line width=0.7pt, rounded corners=2pt]
+      (0,0) rectangle (11.2,1.05);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west] at (0.2,0.95)
+      {grid};
+    \node[note, anchor=north west] at (1.5,0.95)
+      {global, constant and texture memory};
+    \node[note, anchor=north west, text=ink!60] at (1.5,0.5)
+      {visible to every thread --- large, slow, coalescing matters};
+  \end{scope}
+  \begin{scope}[shift={(0.9,-1.4)}]
+    \draw[draw=accent!70, fill=accent!8, line width=0.7pt, rounded corners=2pt]
+      (0,0) rectangle (9.4,1.05);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west] at (0.2,0.95)
+      {block};
+    \node[note, anchor=north west] at (1.4,0.95) {shared memory, barriers};
+    \node[note, anchor=north west, text=ink!60] at (1.4,0.5)
+      {visible to the threads of the block --- cooperation};
+  \end{scope}
+  \begin{scope}[shift={(1.8,-2.8)}]
+    \draw[draw=warm!85, fill=warm!12, line width=0.7pt, rounded corners=2pt]
+      (0,0) rectangle (7.6,1.05);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west] at (0.2,0.95)
+      {thread};
+    \node[note, anchor=north west] at (1.4,0.95) {registers, program counter};
+    \node[note, anchor=north west, text=ink!60] at (1.4,0.5)
+      {private --- fastest, and why threads are cheap};
+  \end{scope}
+  \draw[<->, draw=ink!50, line width=0.8pt] (11.6,0.2) -- (11.6,-2.6);
+  \node[note, rotate=-90, anchor=south] at (11.85,-1.2) {increasing latency};
+\end{tikzpicture}

@@ -1,0 +1,23 @@
+% Terms of the rendering equation
+\begin{tikzpicture}[x=1.15cm,y=1.15cm]
+  \fill[ink!6] (-2.8,-0.25) rectangle (2.8,-1.05);
+  \draw[wall] (-2.8,-0.25) -- (2.8,-0.25);
+  \coordinate (X) at (-0.2,-0.25);
+  \draw[dashed, draw=ink!35, line width=0.6pt]
+        ($(X)+(-2.5,0)$) arc (180:0:2.5cm and 2.4cm);
+  \draw[normal vec] (X) -- ($(X)+(0,2.3)$) node[left=2pt, note] {$\vect{n}_{\vect{x}}$};
+  \foreach \a in {152,124,98,66,34} {
+    \draw[draw=accent!75, line width=0.85pt, ->]
+      ($(X)+(\a:2.35)$) -- ($(X)+(\a:0.5)$);
+  }
+  \node[note, align=center, anchor=south east] at (-1.35,2.75)
+    {incident radiance $\radiance(\vect{x},\vect{\omega}_{\mathrm i})$};
+  \draw[eye ray, line width=1.2pt] (X) -- ($(X)+(74:2.6)$)
+    node[right=3pt, below=1pt, note] {$\radiance(\vect{x},\vect{\omega}_{\mathrm o})$};
+  \draw[light ray, line width=1.1pt] (X) -- ($(X)+(-26:1.7)$)
+    node[right=2pt, note] {$\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o})$};
+  \fill[vertex] (X) circle (1.8pt) node[below left=1pt and 1pt, note] {$\vect{x}$};
+  \node[boxlabel, align=center, anchor=north west] at (0.35,-1.2)
+    {$\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+      \cos\theta_{\mathrm i}\,\mathrm{d}\vect{\omega}_{\mathrm i}$};
+\end{tikzpicture}

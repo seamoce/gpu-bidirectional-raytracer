@@ -1,0 +1,4 @@
+#pragma omp for [clause[, clause] ...] new-line
+{
+    for loops          // iterations are split across the threads
+}

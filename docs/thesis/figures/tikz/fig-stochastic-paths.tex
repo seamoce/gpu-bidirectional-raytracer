@@ -1,0 +1,31 @@
+% Random paths from a point, absorption before the source
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  % floor and wall
+  \fill[ink!6] (-3.1,-1.2) rectangle (3.1,-1.45);
+  \draw[wall] (-3.1,-1.2) -- (3.1,-1.2);
+  % light source
+  \fill[diffuser] (2.15,1.95) rectangle (3.05,2.25);
+  \node[note, anchor=west] at (3.12,2.1) {source};
+  % point x
+  \coordinate (X) at (-1.9,-1.2);
+  \fill[eye point] (X) circle (2.4pt) node[below left=1pt and 1pt] {$\vect{x}$};
+  % path alpha: x -> wall -> source
+  \draw[eye ray cont] (X) -- (-0.15,1.15);
+  \draw[eye ray] (-0.15,1.15) -- (2.35,2.05);
+  \fill[hit point] (-0.15,1.15) circle (1.8pt);
+  \node[boxlabel] at (-1.35,0.35) {$\alpha$};
+  % path beta: x -> wall -> absorbed
+  \draw[eye ray cont] (X) -- (0.55,-0.15);
+  \draw[eye ray] (0.55,-0.15) -- (1.35,0.55);
+  \fill[hit point] (0.55,-0.15) circle (1.8pt);
+  \fill[draw=warm!80!black, fill=warm!55, inner sep=0] (1.35,0.55) circle (2.4pt);
+  \node[boxlabel] at (1.05,-0.75) {$\beta$ \ (absorbed)};
+  % path gamma: x -> left wall -> source
+  \draw[eye ray cont] (X) -- (-0.9,1.75);
+  \draw[eye ray] (-0.9,1.75) -- (2.6,2.15);
+  \fill[hit point] (-0.9,1.75) circle (1.8pt);
+  \node[boxlabel] at (-0.05,2.05) {$\gamma$};
+  \node[note, align=left, anchor=north west] at (-3.05,-1.75)
+    {$\alpha,\gamma$ reach the source $\rightarrow$ they contribute;\\
+     $\beta$ is absorbed first $\rightarrow$ no contribution};
+\end{tikzpicture}

@@ -1,0 +1,35 @@
+% Creating the virtual light points
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \fill[ink!5] (-3.4,-1.5) rectangle (2.6,1.9);
+  \draw[wall] (-3.4,1.9) -- (2.6,1.9);
+  \draw[wall] (-3.4,-1.5) -- (2.6,-1.5);
+  \draw[diffuser, line width=2.6pt] (-1.0,1.88) -- (0.2,1.88);
+  \node[note, anchor=south] at (-0.4,1.9) {emitter};
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (-1.85,-0.35) circle (0.7);
+  \fill[accent!8, draw=accent!70, line width=0.7pt] (0.95,0.15) circle (0.6);
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (1.9,-1.0) circle (0.45);
+  % light path
+  \draw[light ray, line width=1pt] (-0.4,1.88) -- (-1.6,0.32) -- (0.62,0.62)
+       -- (1.9,-0.55) -- (1.2,-1.5);
+  \fill[vlp] (-1.6,0.32) circle (2.6pt);
+  \fill[vlp] (0.62,0.62) circle (2.6pt);
+  \fill[vlp] (1.9,-0.55) circle (2.6pt);
+  % the buffer
+  \begin{scope}[shift={(3.15,1.35)}]
+    \foreach \i in {0,1,2} {
+      \draw[draw=warm!85, fill=warm!12, line width=0.7pt, rounded corners=1.5pt]
+        (0,-\i*0.72) rectangle (2.35,-\i*0.72+0.6);
+      \node[font=\sffamily\tiny, text=ink, anchor=west] at (0.12,-\i*0.72+0.42)
+        {VLP \the\numexpr\i+1};
+      \node[font=\sffamily\tiny, text=ink!65, anchor=west] at (0.12,-\i*0.72+0.14)
+        {pos, normal, power};
+    }
+    \node[note, anchor=south] at (1.17,0.75) {virtual light buffer};
+  \end{scope}
+  \draw[->, draw=warm!85, line width=0.8pt] (2.0,-0.55) -- (3.1,0.7);
+  \draw[->, draw=warm!85, line width=0.8pt] (0.62,0.62) -- (3.1,1.2);
+  \draw[->, draw=warm!85, line width=0.8pt] (-1.6,0.32) -- (3.1,1.6);
+  \node[note, align=left, anchor=north west] at (-3.35,-1.65)
+    {each diffuse vertex reached by a light path is stored\\ with the power it carries
+     at that moment};
+\end{tikzpicture}

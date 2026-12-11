@@ -1,0 +1,177 @@
+% ---------------------------------------------------------------------------
+%  preamble.tex — document setup for "Bidirectional Path Tracing on the GPU"
+%  Compiles with XeTeX/LuaTeX (fontspec + TeX Gyre Pagella) or pdfLaTeX
+%  (mathpazo). Tectonic: `make` in this directory. Overleaf: select XeLaTeX.
+% ---------------------------------------------------------------------------
+
+% --- Page geometry ---------------------------------------------------------
+\usepackage[a4paper,top=2.7cm,bottom=2.9cm,left=3.1cm,right=3.1cm,
+            headheight=15pt]{geometry}
+
+% --- Fonts -----------------------------------------------------------------
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  \setmainfont{texgyrepagella}[
+    Extension      = .otf,
+    UprightFont    = *-regular,
+    BoldFont       = *-bold,
+    ItalicFont     = *-italic,
+    BoldItalicFont = *-bolditalic,
+    SmallCapsFont  = *-regular ]
+  \usepackage{unicode-math}
+  \setmathfont{texgyrepagella-math.otf}
+\else
+  \ifLuaTeX
+    \usepackage{fontspec}
+    \setmainfont{texgyrepagella}[
+      Extension      = .otf,
+      UprightFont    = *-regular,
+      BoldFont       = *-bold,
+      ItalicFont     = *-italic,
+      BoldItalicFont = *-bolditalic ]
+    \usepackage{unicode-math}
+    \setmathfont{texgyrepagella-math.otf}
+  \else
+    \usepackage[T1]{fontenc}
+    \usepackage[utf8]{inputenc}
+    \usepackage{mathpazo}
+    \usepackage{amssymb}
+  \fi
+\fi
+\usepackage[main=english,italian]{babel}
+\usepackage{microtype}
+
+% --- Colour palette --------------------------------------------------------
+\usepackage{xcolor}
+\definecolor{ink}{HTML}{16323F}        % headings, rules
+\definecolor{accent}{HTML}{1B6E8C}     % links, theorem heads
+\definecolor{accentsoft}{HTML}{E8F1F4} % box backgrounds
+\definecolor{warm}{HTML}{C8791A}       % light / emission accents
+\definecolor{codebg}{HTML}{F5F6F7}
+\definecolor{codeframe}{HTML}{C9D2D6}
+\definecolor{tablerule}{HTML}{8FA3AC}
+
+% --- Graphics --------------------------------------------------------------
+\usepackage{graphicx}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,
+                decorations.pathreplacing,backgrounds,patterns,
+                intersections,fit,quotes,bending}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{caption}
+\captionsetup{font=small,labelfont={bf,color=accent},skip=6pt}
+\captionsetup[sub]{font=small,labelfont={bf,color=accent}}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{enumitem}
+
+% --- Math / theorem environments ------------------------------------------
+\usepackage{amsmath}
+\usepackage{mathtools}
+\usepackage{amsthm}
+\usepackage{bm}
+
+\newtheoremstyle{bdptstyle}{4pt}{4pt}{\itshape}{}{\bfseries\color{accent}}{.}{.6em}{}
+\theoremstyle{bdptstyle}
+\newtheorem{theorem}{Theorem}[chapter]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{property}[theorem]{Property}
+\newtheorem{example}[theorem]{Example}
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\usepackage{tcolorbox}
+\tcbuselibrary{theorems,skins,breakable}
+\newtcolorbox{keyeq}[1][]{enhanced,colback=accentsoft,colframe=accent,
+  boxrule=0.6pt,arc=2pt,left=8pt,right=8pt,top=6pt,bottom=6pt,
+  fonttitle=\bfseries\small,title={#1}}
+
+% --- Code listings ---------------------------------------------------------
+\usepackage{listings}
+\lstdefinestyle{pseudo}{
+  language={},
+  basicstyle=\ttfamily\footnotesize,
+  keywordstyle=\color{ink}\bfseries,
+  commentstyle=\color{accent}\itshape,
+  stringstyle=\color{warm},
+  backgroundcolor=\color{codebg},
+  frame=single,
+  rulecolor=\color{codeframe},
+  framesep=4pt,
+  xleftmargin=2pt,
+  xrightmargin=2pt,
+  numbers=left,
+  numberstyle=\tiny\color{tablerule},
+  numbersep=8pt,
+  breaklines=true,
+  breakatwhitespace=true,
+  columns=fullflexible,
+  showstringspaces=false,
+  tabsize=2,
+  captionpos=b
+}
+\lstdefinestyle{code}{style=pseudo,language=C}
+\lstdefinestyle{cuda}{style=code,morekeywords={__global__,__device__,__host,__shared__}}
+\lstset{style=pseudo}
+
+% --- Headers and footers ---------------------------------------------------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\small\itshape\color{ink!75}\nouppercase{\leftmark}}
+\fancyhead[RO]{\small\itshape\color{ink!75}\nouppercase{\rightmark}}
+\fancyfoot[C]{\small\color{tablerule}\thepage}
+\renewcommand{\headrulewidth}{0pt}
+\renewcommand{\footrulewidth}{0pt}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\small\color{tablerule}\thepage}}
+
+% --- Section styling -------------------------------------------------------
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\normalfont\huge\bfseries\color{ink}}
+  {\chaptertitlename\ \thechapter}{16pt}{\Huge}
+\titleformat{\section}{\Large\bfseries\color{ink}}{\thesection}{1em}{}
+\titleformat{\subsection}{\large\bfseries\color{ink}}{\thesubsection}{1em}{}
+\titlespacing*{\chapter}{0pt}{-18pt}{22pt}
+\titlespacing*{\section}{0pt}{18pt}{8pt}
+\titlespacing*{\subsection}{0pt}{14pt}{6pt}
+
+% --- Bibliography ----------------------------------------------------------
+\usepackage[numbers,sort&compress]{natbib}
+\bibliographystyle{unsrtnat}
+
+% --- Links and cross references -------------------------------------------
+\usepackage[colorlinks=true,linkcolor=accent,citecolor=accent,
+            urlcolor=accent!80!black,pdftitle={Bidirectional Path Tracing on the GPU},
+            pdfauthor={Simone Celestino}]{hyperref}
+\usepackage[capitalise,nameinlink]{cleveref}
+\crefname{listing}{listing}{listings}
+\Crefname{listing}{Listing}{Listings}
+\crefname{property}{property}{properties}
+\Crefname{property}{Property}{Properties}
+\crefname{definition}{definition}{definitions}
+\Crefname{definition}{Definition}{Definitions}
+\crefname{keyeq}{key box}{key boxes}
+
+% --- Shared TikZ styles ----------------------------------------------------
+\input{figures/tikz/styles.tex}
+
+% --- Math macros -----------------------------------------------------------
+\newcommand{\radiance}{L}
+\newcommand{\brdf}{f_{\mathrm r}}
+\newcommand{\importance}{W}
+\newcommand{\flux}{\Phi}
+\newcommand{\OmegaH}{\Omega}
+\newcommand{\absdot}[2]{\lvert #1 \cdot #2 \rvert}
+\DeclareMathOperator{\pdf}{pdf}
+\newcommand{\vect}[1]{\vec{#1}}

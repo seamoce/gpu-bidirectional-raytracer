@@ -1,0 +1,16 @@
+Algorithm LightTracing()
+    for each light
+        evaluate the starting point on the source
+        trace a ray into the scene that will eventually reach
+            the point of view, adding its contribution to the pixel
+        determine the new direction omega
+
+        for depth
+            xj <- intersection with an object of the scene
+            trace a ray from xj towards the point of view
+            add the reflection contribution relevant for the pixel
+        end for
+    end for
+
+    assign the accumulated radiance L to the image
+end Algorithm

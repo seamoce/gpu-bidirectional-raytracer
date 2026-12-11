@@ -1,0 +1,25 @@
+% Russian roulette as a rescaling of the integrand
+\begin{tikzpicture}
+\begin{axis}[
+  width=0.8\textwidth, height=6.6cm,
+  axis lines=left, axis line style={ink!60},
+  tick style={draw=ink!60}, tick label style={font=\scriptsize, text=ink!75},
+  label style={font=\sffamily\scriptsize, text=ink},
+  xlabel={sample $x$}, ylabel={value},
+  xmin=0, xmax=1.05, ymin=0, ymax=3.1,
+  xtick={0,0.5,1}, xticklabels={$0$,$P$,$1$},
+  ytick={0,1,2},
+  legend style={font=\scriptsize, at={(0.98,0.96)}, anchor=north east,
+                draw=ink!30, fill=white, fill opacity=0.92},
+  every axis plot/.append style={line width=1pt},
+]
+\addplot[domain=0:1, samples=120, draw=warm!85, fill=warm!16]
+  {1.25*exp(-((\x-0.62)^2)/0.11)} \closedcycle;
+\addplot[domain=0:0.5, samples=120, draw=accent!85, fill=accent!16]
+  {2*1.25*exp(-((2*\x-0.62)^2)/0.11)} \closedcycle;
+\draw[draw=ink!45, densely dashed, line width=0.6pt] (axis cs:0.5,0) -- (axis cs:0.5,3.0);
+\node[font=\scriptsize\sffamily, text=ink!70, anchor=south west]
+  at (axis cs:0.53,0.12) {same area, fewer evaluations};
+\legend{$f(x)$, $\frac{1}{P}\,f\!\left(\frac{x}{P}\right)$}
+\end{axis}
+\end{tikzpicture}

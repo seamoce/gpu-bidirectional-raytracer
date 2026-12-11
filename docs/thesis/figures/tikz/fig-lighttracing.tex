@@ -1,0 +1,24 @@
+% Light tracing: paths shot from the source, connected to the eye
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \fill[ink!5] (-3.3,-1.5) rectangle (3.3,2.3);
+  \draw[wall] (-3.3,2.3) -- (3.3,2.3);
+  \draw[wall] (-3.3,-1.5) -- (3.3,-1.5);
+  \draw[diffuser, line width=2.6pt] (-0.6,2.28) -- (0.5,2.28);
+  \node[note, anchor=south] at (0,2.32) {source};
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (-1.5,-0.2) circle (0.85);
+  \fill[accent!8, draw=accent!70, line width=0.7pt] (1.6,0.3) circle (0.75);
+  \begin{scope}[shift={(-3.9,-1.15)}] \eyeglyph[scale=1.4] \end{scope}
+  \coordinate (E) at (-3.75,-1.15);
+  \draw[light ray, line width=0.95pt] (0.1,2.28) -- (-1.15,0.55) -- (-2.1,-0.75);
+  \draw[light ray, line width=0.95pt] (-0.35,2.28) -- (-1.9,-0.62);
+  \draw[light ray, line width=0.95pt] (0.4,2.28) -- (1.55,0.95) -- (2.4,-0.2);
+  \fill[vlp] (-1.15,0.55) circle (2.4pt);
+  \fill[vlp] (-1.9,-0.62) circle (2.4pt);
+  \fill[vlp] (1.55,0.95) circle (2.4pt);
+  \draw[shadow ray] (-1.15,0.55) -- (E);
+  \draw[shadow ray] (-1.9,-0.62) -- (E);
+  \draw[shadow ray, draw=warm!70!ink!55] (1.55,0.95) -- (E);
+  \node[note, align=left, anchor=north west] at (-3.25,-1.65)
+    {every vertex reached by a light path is tested\\ against the eye with a
+     shadow ray};
+\end{tikzpicture}

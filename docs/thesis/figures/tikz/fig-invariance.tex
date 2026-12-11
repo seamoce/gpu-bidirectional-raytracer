@@ -1,0 +1,33 @@
+% Radiance invariance between two area elements
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  % patch at x
+  \fill[ink!6] (-2.9,-1.05) -- (-1.25,-1.05) -- (-0.6,-0.35) -- (-2.25,-0.35) -- cycle;
+  \draw[wall] (-2.9,-1.05) -- (-1.25,-1.05) -- (-0.6,-0.35) -- (-2.25,-0.35) -- cycle;
+  \coordinate (X) at (-1.75,-0.7);
+  \fill[vertex] (X) circle (1.5pt) node[below left=1pt and 1pt] {$\vect{x}$};
+  \draw[normal vec] (X) -- ++(78:1.5) node[above, note] {$\vect{n}_{\vect{x}}$};
+  \node[below left=1pt] at (-2.3,-0.5) {$\mathrm{d}A_{\vect{x}}$};
+  % patch at y
+  \fill[ink!6] (1.9,1.25) -- (3.3,1.25) -- (3.9,1.95) -- (2.5,1.95) -- cycle;
+  \draw[wall] (1.9,1.25) -- (3.3,1.25) -- (3.9,1.95) -- (2.5,1.95) -- cycle;
+  \coordinate (Y) at (2.6,1.55);
+  \fill[vertex] (Y) circle (1.5pt) node[below right=1pt and 1pt] {$\vect{y}$};
+  \draw[normal vec] (Y) -- ++(78:1.25) node[above, note] {$\vect{n}_{\vect{y}}$};
+  \node[right=1pt] at (3.45,1.1) {$\mathrm{d}A_{\vect{y}}$};
+  % path
+  \draw[light ray, line width=1.1pt] (X) -- (Y);
+  \node[boxlabel] at (0.35,0.72) {$r_{\vect{x}\vect{y}}$};
+  % angles
+  \draw[construction] ($(X)+(78:1.0)$) arc (78:44:1.0);
+  \node at ($(X)+(60:1.2)$) {$\theta_{\vect{x}}$};
+  \draw[construction] ($(Y)+(-102:0.85)$) arc (-102:-160:0.85);
+  \node at ($(Y)+(-128:1.15)$) {$\theta_{\vect{y}}$};
+  % solid angle cones
+  \draw[probe ray] (X) -- (1.9,1.25);
+  \draw[probe ray] (X) -- (3.3,1.25);
+  \draw[probe ray] (Y) -- (-1.25,-1.05);
+  \draw[probe ray] (Y) -- (-2.25,-0.35);
+  \node[note, align=center, anchor=north west] at (-2.6,-1.35)
+    {$\mathrm{d}\omega_{\vect{x}\leftarrow\mathrm{d}A_{\vect{y}}}
+      =\dfrac{\cos\theta_{\vect{y}}\,\mathrm{d}A_{\vect{y}}}{r^{2}}$};
+\end{tikzpicture}

@@ -1,0 +1,61 @@
+% Whitted ray tracing: primary, shadow, reflection and refraction rays
+\newcommand{\rtscene}{%
+  \fill[ink!4] (-2.25,-1.4) rectangle (2.25,1.55);
+  \draw[wall] (-2.25,1.55) -- (2.25,1.55);
+  \draw[wall] (-2.25,-1.4) -- (2.25,-1.4);
+  \draw[wall] (-2.25,-1.4) -- (-2.25,1.55);
+  \draw[wall] (2.25,-1.4) -- (2.25,1.55);
+  \draw[diffuser, line width=2.4pt] (-0.5,1.53) -- (0.5,1.53);
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (-0.85,-0.62) circle (0.62);
+  \fill[accent!8, draw=accent!70, line width=0.7pt] (1.0,-0.8) circle (0.55);
+  \begin{scope}[shift={(-3.05,-1.05)}] \eyeglyph[scale=1.2] \end{scope}%
+}
+\begin{tikzpicture}[x=0.95cm,y=0.95cm]
+  % ---------------- a: primary ray ----------------------------------------
+  \begin{scope}[shift={(0,2.6)}]
+    \rtscene
+    \draw[eye ray, line width=1pt] (-2.9,-1.05) -- (-0.35,-0.2)
+      node[pos=0.45, above=1pt, note] {primary};
+    \fill[hit point] (-0.35,-0.2) circle (1.9pt);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west]
+      at (-3.3,2.0) {(a)};
+  \end{scope}
+  % ---------------- b: shadow rays ----------------------------------------
+  \begin{scope}[shift={(6.5,2.6)}]
+    \rtscene
+    \draw[eye ray, line width=1pt] (-2.9,-1.05) -- (-0.35,-0.2);
+    \fill[hit point] (-0.35,-0.2) circle (1.9pt);
+    \draw[shadow ray] (-0.35,-0.2) -- (-0.42,1.53);
+    \draw[shadow ray] (-0.35,-0.2) -- (0.4,1.53);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west]
+      at (-3.3,2.0) {(b)};
+    \node[note, anchor=west] at (0.15,0.75) {shadow rays};
+  \end{scope}
+  % ---------------- c: reflection -----------------------------------------
+  \begin{scope}[shift={(0,-1.6)}]
+    \rtscene
+    \draw[eye ray, line width=1pt] (-2.9,-1.05) -- (0.42,-0.42);
+    \fill[hit point] (0.42,-0.42) circle (1.9pt);
+    \draw[shadow ray] (0.42,-0.42) -- (0.1,1.53);
+    \draw[eye ray, line width=1pt] (0.42,-0.42) -- (1.6,1.0)
+      node[pos=0.5, right=1pt, note] {reflected};
+    \fill[hit point] (1.6,1.0) circle (1.9pt);
+    \draw[shadow ray] (1.6,1.0) -- (0.45,1.53);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west]
+      at (-3.3,2.0) {(c)};
+  \end{scope}
+  % ---------------- d: refraction -----------------------------------------
+  \begin{scope}[shift={(6.5,-1.6)}]
+    \rtscene
+    \draw[eye ray, line width=1pt] (-2.9,-1.05) -- (0.62,-0.5)
+      node[pos=0.25, above=2pt, note] {primary};
+    \fill[hit point] (0.62,-0.5) circle (1.9pt);
+    \draw[eye ray, line width=1pt] (0.62,-0.5) -- (1.32,-1.4)
+      node[pos=0.45, right=2pt, note] {refracted};
+    \draw[eye ray, line width=1pt] (0.62,-0.5) -- (1.75,0.35)
+      node[pos=0.75, above=2pt, note] {reflected};
+    \draw[shadow ray] (1.32,-1.4) -- (0.2,1.53);
+    \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=north west]
+      at (-3.3,2.0) {(d)};
+  \end{scope}
+\end{tikzpicture}

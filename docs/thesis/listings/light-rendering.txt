@@ -1,0 +1,7 @@
+Light_Rendering()
+    for each light
+        SampleSphere(seeds, getrandom())   // point on the emitting sphere
+        getIntersection(Sphere, LightPoint) // nearest intersection
+        RadianceLightTracing(Ray)
+    end for
+end

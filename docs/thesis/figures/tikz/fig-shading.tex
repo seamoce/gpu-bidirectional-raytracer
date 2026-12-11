@@ -1,0 +1,23 @@
+% Shading-model vectors
+\begin{tikzpicture}[x=1.15cm,y=1.15cm]
+  \fill[ink!6] (-2.7,-0.2) rectangle (2.7,-1.0);
+  \draw[wall] (-2.7,-0.2) -- (2.7,-0.2);
+  \coordinate (X) at (0,-0.2);
+  \draw[normal vec] (X) -- (0,2.3) node[left=2pt, note] {$\vect{n}$};
+  \draw[light ray, line width=1.1pt] (-2.3,1.5) -- (X)
+       node[pos=0.08, above=2pt, note] {$\vect{\omega}_{\mathrm i}$ light};
+  \draw[eye ray, line width=1.1pt] (X) -- (0.95,2.15)
+       node[pos=0.55, right=3pt, note] {$\vect{\omega}_{\mathrm o}$ view};
+  \draw[draw=warm!85, line width=0.9pt, densely dash dot] (X) -- (0.42,2.55)
+       node[right=1pt, note] {$\vect{h}$};
+  \draw[draw=ink!45, line width=0.8pt, ->] (X) -- (2.45,0.9)
+       node[right=1pt, note] {$\vect{\theta}_{\mathrm r}$};
+  \fill[vertex] (X) circle (1.8pt) node[below=2pt, note] {$\vect{x}$};
+  \draw[construction] ($(X)+(90:0.8)$) arc (90:140:0.8);
+  \node at ($(X)+(115:1.02)$) {$\theta_{\mathrm i}$};
+  \draw[construction] ($(X)+(90:1.75)$) arc (90:66:1.75);
+  \node at ($(X)+(78:1.98)$) {$\theta_{\mathrm o}$};
+  \node[note, align=left, anchor=north west] at (-2.65,-1.2)
+    {$\vect{h}=\dfrac{\vect{\omega}_{\mathrm i}+\vect{\omega}_{\mathrm o}}
+      {\lVert\vect{\omega}_{\mathrm i}+\vect{\omega}_{\mathrm o}\rVert}$};
+\end{tikzpicture}

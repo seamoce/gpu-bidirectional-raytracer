@@ -1,0 +1,22 @@
+% Path tracing: many random walks per pixel
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \fill[ink!5] (-3.3,-1.5) rectangle (3.3,2.3);
+  \draw[wall] (-3.3,2.3) -- (3.3,2.3);
+  \draw[wall] (-3.3,-1.5) -- (3.3,-1.5);
+  \draw[diffuser, line width=2.6pt] (-0.55,2.28) -- (0.55,2.28);
+  \node[note, anchor=south] at (0,2.32) {area light};
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (-1.45,-0.15) circle (0.85);
+  \fill[accent!8, draw=accent!70, line width=0.7pt] (1.55,0.25) circle (0.75);
+  \eyeglyph[scale=1.4]
+  \coordinate (P) at (0.05,-1.5);
+  \fill[eye point] (P) circle (2.2pt) node[below left=1pt and 3pt, note] {pixel};
+  % random walks
+  \draw[eye ray, line width=0.9pt] (P) -- (-0.95,-0.75) -- (-1.9,0.6) -- (0.3,2.28);
+  \draw[eye ray, line width=0.9pt] (P) -- (0.95,-0.62) -- (1.9,0.85) -- (0.5,2.28);
+  \draw[eye ray, line width=0.9pt] (P) -- (-0.2,-0.95) -- (-1.6,0.35) -- (-0.45,2.28);
+  \draw[eye ray, line width=0.9pt] (P) -- (1.35,-0.9) -- (2.2,0.9) -- (1.15,2.28);
+  \draw[eye ray cont] (P) -- (0.35,-1.0) -- (-1.1,-0.2) -- (-2.6,0.9);
+  \node[note, align=left, anchor=north west] at (-3.25,-1.9)
+    {each walk is a sample of the same pixel;\\ the average converges to the
+     unbiased value};
+\end{tikzpicture}

@@ -1,0 +1,36 @@
+% Grid -> blocks -> threads
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % --- the grid -----------------------------------------------------------
+  \foreach \i in {0,1,2} {
+    \foreach \j in {0,1,2} {
+      \draw[draw=ink!45, line width=0.6pt, fill=accent!6]
+        (\i*0.95,\j*0.95) rectangle ++(0.85,0.85);
+    }
+  }
+  \node[note, anchor=south] at (1.425,2.95) {grid of blocks};
+  \node[note, anchor=east, text=accent] at (-0.15,2.4) {block $(2,2)$};
+  \draw[draw=accent, line width=1pt] (1.9,1.9) rectangle (2.75,2.75);
+  % --- zoom into one block -------------------------------------------------
+  \draw[->, draw=ink!55, line width=0.9pt] (2.85,2.3) -- (3.75,2.3);
+  \node[note, anchor=south] at (3.3,2.42) {expand};
+  \begin{scope}[shift={(3.9,0.55)}]
+    \draw[draw=ink!45, fill=white, line width=0.7pt, rounded corners=2pt]
+        (-0.12,-0.12) rectangle (3.02,3.02);
+    \foreach \j/\sh in {0/6,1/11,2/16,3/21} {
+      \foreach \i in {0,1,2,3} {
+        \fill[accent!\sh] (\i*0.72,\j*0.72) rectangle ++(0.62,0.62);
+        \node[font=\sffamily\tiny, text=ink!70]
+          at (\i*0.72+0.31,\j*0.72+0.31) {\the\numexpr\j*4+\i+1};
+      }
+    }
+    \draw[draw=warm!90, line width=1.2pt, rounded corners=2pt]
+        (1.44,1.44) rectangle (2.06,2.06);
+    \node[note, anchor=west, text=warm!80!black] at (3.12,1.75) {thread};
+    \node[note, anchor=north] at (1.45,-0.42) {block of threads};
+  \end{scope}
+  % --- annotations ---------------------------------------------------------
+  \node[boxlabel, align=left, anchor=north west] at (-0.15,-0.6)
+    {\vtag{thread index}\\
+     \texttt{idx = blockIdx.x * blockDim.x}\\
+     \texttt{~~~~~+ threadIdx.x}};
+\end{tikzpicture}

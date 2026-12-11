@@ -1,0 +1,64 @@
+% --- Notation page ----------------------------------------------------------
+\chapter*{Notation}
+\addcontentsline{toc}{chapter}{Notation}
+\markboth{Notation}{Notation}
+
+Directions are unit vectors and are written with Greek lower-case letters:
+$\vect{\omega}_{\mathrm i}$ is a direction \emph{towards} which light arrives at a
+point (incoming), $\vect{\omega}_{\mathrm o}$ a direction \emph{from} which light
+leaves it (outgoing). A pair of points and a direction are always arguments of a
+function, $\radiance(\vect{x},\vect{\omega})$, rather than the arrow notation of the
+original Italian text. Vectors carry an arrow: $\vect{n}_{\vect{x}}$ is the
+surface normal at $\vect{x}$, and $\OmegaH(\vect{n}_{\vect{x}})$ the hemisphere
+spanned by it.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.35}
+\begin{tabularx}{\textwidth}{@{}l X l@{}}
+\toprule
+\textbf{Symbol} & \textbf{Meaning} & \textbf{Unit}\\
+\midrule
+$\vect{x}, \vect{y}$ & points on a surface & m\\
+$\vect{n}_{\vect{x}}$ & surface normal at $\vect{x}$ & ---\\
+$\vect{\omega}_{\mathrm i}, \vect{\omega}_{\mathrm o}$ & incoming / outgoing direction & ---\\
+$\OmegaH(\vect{n}_{\vect{x}})$ & hemisphere above $\vect{n}_{\vect{x}}$ & sr\\
+$\mathrm{d}\vect{\omega}$ & differential solid angle & sr\\
+$\vect{\theta}_{\mathrm r}, \vect{\theta}_{\mathrm t}$ & ideal reflection / refraction direction & ---\\
+$\flux$ & radiant flux & W\\
+$E(\vect{x})$ & irradiance & W\,m$^{-2}$\\
+$B(\vect{x})$ & radiosity & W\,m$^{-2}$\\
+$\radiance(\vect{x},\vect{\omega})$ & radiance & W\,m$^{-2}$\,sr$^{-1}$\\
+$\radiance_{\mathrm e}$ & emitted radiance & W\,m$^{-2}$\,sr$^{-1}$\\
+$\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})$ & BRDF & sr$^{-1}$\\
+$V(\vect{x},\vect{y})$ & visibility function, $0$ or $1$ & ---\\
+$\importance(\vect{x},\vect{\omega})$ & importance (adjoint radiance) & ---\\
+$\importance_{\mathrm e}$ & emission importance of a pixel & ---\\
+$r(\vect{x},\vect{\omega})$ & nearest intersection along the ray from $\vect{x}$ & m\\
+$p(\cdot)$ & probability density function & ---\\
+$P_i$ & continuation probability at vertex $i$ (Russian roulette) & ---\\
+$\alpha = 1-P_i$ & absorption probability & ---\\
+$\langle\,\cdot\,\rangle$ & Monte Carlo estimator of the quantity & ---\\
+$N_l,\,N_e$ & light-path and eye-path lengths (number of vertices) & ---\\
+$\rho_{\mathrm d}$ & diffuse reflectance & ---\\
+$\eta_1, \eta_2$ & refractive indices of the two media & ---\\
+$t$ & ray parameter, $\vect{z}(t)=\vect{o}+t\vect{d}$ & m\\
+\bottomrule
+\end{tabularx}
+\caption{Symbols used in this thesis.}
+\label{tab:notation}
+\end{table}
+
+\begin{remark}[Mapping onto the 2013 edition]
+The Italian text wrote the radiance leaving $\vect{x}$ towards $\vect{\theta}$ as
+$L(\vect{x}\!\rightarrow\!\vect{\theta})$ and the incoming radiance as
+$L(\vect{x}\!\leftarrow\!\vect{\Psi})$, using $\Theta$ and $\Psi$ as vector symbols.
+The dictionary is
+$\vect{\theta}\equiv\vect{\omega}_{\mathrm o}$,
+$\vect{\Psi}\equiv\vect{\omega}_{\mathrm i}$,
+$W\equiv\importance$, $L'\equiv$ the normalised source term of
+\Cref{eq:bdpt-terms}, and the ``potential'' of the original text is what the
+literature calls \emph{importance} or \emph{adjoint radiance}. Nothing else about
+the mathematics has been changed in substance.
+\end{remark}

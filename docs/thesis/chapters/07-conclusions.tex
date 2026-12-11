@@ -1,0 +1,95 @@
+% ===========================================================================
+%  Chapter 7 — Conclusions
+% ===========================================================================
+\chapter{Conclusions}
+\label{chap:conclusions}
+
+This work described a method for global illumination rendering, bidirectional path
+tracing, and developed an algorithm to implement it on a graphics card.
+
+\Cref{chap:model} introduced the mathematical model on which light transport rests:
+radiance, its invariance along straight paths, the BRDF and its properties, the
+importance field, and finally the rendering equation needed to compute global
+illumination. \Cref{chap:methods} illustrated the approaches to the problem, from the
+methods that give incomplete solutions --- ray tracing, radiosity --- to those based on
+statistics --- path tracing, light tracing --- introducing the Monte Carlo method, the
+Russian roulette, and finally the bidirectional method. \Cref{chap:algorithms} described
+the algorithms in detail, dwelling on bidirectional path tracing and its possible
+optimisations. \Cref{chap:implementation} motivated the choice of the technologies
+adopted --- OpenMP for the parallel CPU version, CUDA and an overview of the GPU
+architecture, OpenGL and its link with CUDA --- and explained the notion of virtual light
+point and the implementation details of the GPU version. \Cref{chap:results} analysed the
+results, dividing the tests into macro-areas, each with a precise purpose, both
+qualitatively and in terms of performance.
+
+The conclusion of the measurements was that the results are excellent in both versions,
+CPU and GPU, when compared with existing algorithms. The clearest case was test~3, the
+confrontation with a very widespread commercial package, 3D Studio Max with V-Ray, whose
+output was markedly less satisfactory even after several minutes of execution.
+
+\section{What was learned}
+\label{sec:learned}
+
+Three things the measurements made concrete.
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=4pt]
+\item \textbf{Reusing samples is the whole point.} The bidirectional method does not
+      compute a different image from path tracing; it computes the same unbiased image
+      with fewer wasted samples. Every vertex the light walk discovers is a source of
+      information that the camera walk can query with a single shadow ray, and the gain
+      is exactly proportional to how much of the light budget was previously thrown away.
+\item \textbf{Variance is the visible quantity.} Once the estimator is unbiased, the only
+      thing an observer sees is variance --- and variance is what a fixed frame budget
+      buys or loses. This is why the PSNR curve of \Cref{fig:psnr} flattens so quickly:
+      the first seconds remove most of the visible error.
+\item \textbf{Performance is a property of the scene, not of the algorithm.}
+      \Cref{sec:test4} shows the ranking of three cards changing with the scene, because
+      specular walls remove work from the VLP pass and the gasket moves it onto the
+      special function units. A renderer benchmark without a scene is meaningless.
+\end{enumerate}
+
+\section{Future work}
+\label{sec:future-work}
+\sloppy
+
+The original conclusions of this thesis asked for more BRDFs --- other materials --- and
+for primitives other than spheres. That list is still the right one, but the emphasis has
+moved.
+
+\begin{itemize}[leftmargin=1.4em,itemsep=3pt]
+\item \textbf{Multiple importance sampling.} The weights of \Cref{eq:bdpt-weights} are
+      set by hand. Veach's balance heuristic \citep{Veach1997} --- and, for the path
+      space, the power heuristic --- would choose them automatically and remove the
+      tuning of the VLP count from the artist's hands.
+\item \textbf{Better virtual lights.} The fixed-size VLP buffer is the main quality/cost
+      knob of the current design. Reservoir sampling, spatial filtering of the virtual
+      lights and photon maps are all direct improvements of the same idea.
+\item \textbf{Geometry.} Spheres make the intersection test closed-form; any real scene
+      needs triangles and a bounding-volume hierarchy, which is where hardware ray-tracing
+      interfaces --- NVIDIA RTX/OptiX, Vulkan and Direct3D~12 ray queries, Metal ray
+      tracing --- now do the heavy lifting that this implementation performed by brute
+      force.
+\item \textbf{Materials.} The BSSRDF of \Cref{sec:brdf} was excluded by an assumption,
+      not by necessity: subsurface scattering, anisotropic microfacet BRDFs and spectral
+      evaluation are all compatible with the same estimator.
+\item \textbf{Noise reduction.} Denoising in the image space, or variance reduction at
+      the sampler level, is what turns a physically correct renderer into a practical one.
+\end{itemize}
+
+\fussy
+\section{Epilogue}
+\label{sec:epilogue}
+
+What happened to the code is part of the conclusion. The project was rewritten a decade
+later, not to make it faster but to make it readable: the light transport now lives in a
+single header-only kernel compiled unchanged for the CPU, CUDA and Metal
+(\Cref{sec:rewrite}), the CPU renderer serves as the reference against which the GPU
+output is tested, scenes are data rather than constants, and the algorithm is covered by
+unit tests that run without any graphics hardware. Two of the bugs the tests found were
+in the original design --- the light pass dropping the virtual lights of all but one
+emitter being the most instructive --- which is the best possible argument for writing the
+same algorithm three times.
+
+The physics did not change. \Cref{eq:rendering} is still the problem, Monte Carlo is still
+the answer, and the only thing that has improved is the distance between the equation and
+the image on the screen.

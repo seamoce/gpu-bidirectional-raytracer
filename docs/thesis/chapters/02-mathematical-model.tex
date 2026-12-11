@@ -1,0 +1,683 @@
+% ===========================================================================
+%  Chapter 2 — Mathematical Model
+% ===========================================================================
+\chapter{Mathematical Model}
+\label{chap:model}
+
+In physics, a scene becomes visible through the interaction between light and the
+scene itself: an object is seen when it transmits light to the observer. Computer
+graphics imitates that physical behaviour in order to reconstruct the illumination
+of a scene so that the result appears as close as possible to reality. What
+follows, therefore, is the physical side of light transport --- how light travels
+through a scene --- and the mathematical objects that describe it.
+
+\section{Radiometry}
+\label{sec:radiometry}
+
+The goal of a global illumination algorithm is to compute the distribution of
+light in a scene. To do that we need to know which physical quantities govern
+luminous energy, and the science that measures them is radiometry.
+
+\emph{Radiometry} is the field concerned with the measurement of electromagnetic
+radiation, visible light included. Note that light can also be measured with
+\emph{photometric} techniques, which quantify brightness as the human eye perceives
+it rather than absolute power; photometry is outside the scope of this work.
+
+The mathematical notion that recurs most often in radiometry is the solid angle.
+
+\begin{definition}[Solid angle]
+\label{def:solid-angle}
+Given a point $\vect{x}$ and a surface $S$, the solid angle subtended by $S$ is the
+area occupied by the projection of $S$ onto the unit sphere centred at $\vect{x}$.
+The solid angle subtended by an entire sphere is $4\pi$; that of a hemisphere is
+$2\pi$.
+\end{definition}
+
+We can now list the radiometric quantities that matter here.
+
+\begin{definition}[Radiant flux]
+\label{def:flux}
+The total energy radiated by a body in all directions per unit time is the
+radiant flux $\flux$. It is measured in watt (joule per second).
+\end{definition}
+
+\begin{definition}[Irradiance]
+\label{def:irradiance}
+The radiant flux incident on a surface, per unit area, is the irradiance $E$,
+measured in watt per square metre:
+\begin{equation}
+\label{eq:irradiance}
+E = \frac{\mathrm{d}\flux}{\mathrm{d}A}.
+\end{equation}
+\end{definition}
+
+\begin{definition}[Radiosity]
+\label{def:radiosity}
+The radiant power leaving a surface per unit area is the radiosity $B$, also
+measured in watt per square metre.
+\end{definition}
+
+\begin{definition}[Radiance]
+\label{def:radiance}
+The radiant flux per unit projected area per unit solid angle is radiance. It is a
+five-dimensional quantity --- it varies with position, direction, time,
+polarisation and wavelength --- which depends here on the point $\vect{x}$ and the
+direction $\vect{\omega}$ and is written $\radiance(\vect{x},\vect{\omega})$:
+\begin{equation}
+\label{eq:radiance}
+\radiance = \frac{\mathrm{d}^{2}\flux}{\mathrm{d}\omega\,\mathrm{d}A^{\perp}}
+          = \frac{\mathrm{d}^{2}\flux}{\mathrm{d}\omega\,\mathrm{d}A\cos\theta}.
+\end{equation}
+\end{definition}
+
+Radiance therefore describes how much light a unit area emits, reflects or
+transmits towards a unit solid angle in a given direction
+(\Cref{fig:radiance}). Its unit is
+watt per square metre per steradian.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-radiance}
+\caption{Radiance at a point $\vect{x}$ of an area element $\mathrm{d}A$: the flux
+carried inside the differential solid angle $\mathrm{d}\vect{\omega}$ around the
+direction $\vect{\omega}$, per unit projected area
+$\mathrm{d}A\cos\theta$.}
+\label{fig:radiance}
+\end{figure}
+
+Radiance is precisely the right quantity for describing the light emitted or
+reflected by a source that is collected by an optical system of given angular
+aperture pointed at that source. Since the eye is itself an optical system,
+radiance is a good estimate of the apparent brightness of an object --- and
+apparent brightness is what a rendered image must reproduce. Global illumination
+algorithms compute radiance, and radiance is what we will estimate.
+
+Throughout the text $\radiance(\vect{x},\vect{\omega})$ denotes radiance
+\emph{leaving} $\vect{x}$ in the direction $\vect{\omega}$, while
+$\radiance(\vect{x},-\vect{\omega})$ --- or, when clarity demands it,
+$\radiance(\vect{x}\!\leftarrow\!\vect{\omega})$ --- denotes the radiance
+\emph{arriving at} $\vect{x}$ from $\vect{\omega}$.
+
+\subsection{Invariance along a straight path}
+\label{sec:invariance}
+
+Radiance enjoys a fundamental property from which the other radiometric quantities
+can be derived: it does not decay with distance.
+
+\begin{proposition}[Conservation of radiance]
+\label{prop:invariance}
+Let $\vect{x}$ and $\vect{y}$ be two points on an unobstructed straight path in
+vacuum. Then
+\begin{equation}
+\label{eq:invariance}
+\radiance(\vect{x}\!\rightarrow\!\vect{y}) =
+\radiance(\vect{y}\!\leftarrow\!\vect{x}),
+\end{equation}
+that is, the radiance leaving $\vect{x}$ towards $\vect{y}$ equals the radiance
+arriving at $\vect{y}$ from $\vect{x}$.
+\end{proposition}
+
+\begin{proof}
+The property follows directly from conservation of energy. The total power that
+leaves an area $\mathrm{d}A_{\vect{x}}$ and reaches an area
+$\mathrm{d}A_{\vect{y}}$ (\Cref{fig:invariance}) can be written as
+\begin{equation}
+\radiance(\vect{x}\!\rightarrow\!\vect{y}) =
+\frac{\mathrm{d}^{2}\flux}{\bigl(\cos\theta_{\vect{x}}\,\mathrm{d}A_{\vect{x}}\bigr)\,
+      \mathrm{d}\omega_{\vect{x}\leftarrow\mathrm{d}A_{\vect{y}}}},
+\qquad\text{hence}\qquad
+\mathrm{d}^{2}\flux =
+\radiance(\vect{x}\!\rightarrow\!\vect{y})\,
+\cos\theta_{\vect{x}}\,\mathrm{d}\omega_{\vect{x}\leftarrow\mathrm{d}A_{\vect{y}}}\,
+\mathrm{d}A_{\vect{x}},
+\end{equation}
+where $\mathrm{d}\omega_{\vect{x}\leftarrow\mathrm{d}A_{\vect{y}}}$ is the solid
+angle subtended by $\mathrm{d}A_{\vect{y}}$ as seen from $\vect{x}$. Symmetrically,
+the energy that arrives at $\mathrm{d}A_{\vect{y}}$ from $\mathrm{d}A_{\vect{x}}$ is
+\begin{equation}
+\mathrm{d}^{2}\flux =
+\radiance(\vect{y}\!\leftarrow\!\vect{x})\,
+\cos\theta_{\vect{y}}\,\mathrm{d}\omega_{\vect{y}\leftarrow\mathrm{d}A_{\vect{x}}}\,
+\mathrm{d}A_{\vect{y}}.
+\end{equation}
+The two solid angles are
+\begin{equation*}
+\mathrm{d}\omega_{\vect{x}\leftarrow\mathrm{d}A_{\vect{y}}} =
+\frac{\cos\theta_{\vect{y}}\,\mathrm{d}A_{\vect{y}}}{r^{2}_{\vect{x}\vect{y}}}
+\qquad\text{and}\qquad
+\mathrm{d}\omega_{\vect{y}\leftarrow\mathrm{d}A_{\vect{x}}} =
+\frac{\cos\theta_{\vect{x}}\,\mathrm{d}A_{\vect{x}}}{r^{2}_{\vect{x}\vect{y}}}.
+\end{equation*}
+Assume no other source and no participating medium between the two points, so
+that no energy is lost on the way. Conservation of energy then requires that all
+the power leaving $\mathrm{d}A_{\vect{x}}$ towards $\vect{y}$ arrives at
+$\mathrm{d}A_{\vect{y}}$:
+\begin{equation*}
+\radiance(\vect{x}\!\rightarrow\!\vect{y})\,
+\frac{\cos\theta_{\vect{x}}\cos\theta_{\vect{y}}\,\mathrm{d}A_{\vect{y}}}
+     {r^{2}_{\vect{x}\vect{y}}}\,\mathrm{d}A_{\vect{x}}
+=
+\radiance(\vect{y}\!\leftarrow\!\vect{x})\,
+\frac{\cos\theta_{\vect{y}}\cos\theta_{\vect{x}}\,\mathrm{d}A_{\vect{x}}}
+     {r^{2}_{\vect{x}\vect{y}}}\,\mathrm{d}A_{\vect{y}},
+\end{equation*}
+and every geometric factor cancels, which proves \cref{eq:invariance}.
+\end{proof}
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-invariance}
+\caption{Two area elements exchanging energy along a straight path of length
+$r_{\vect{x}\vect{y}}$. The projected areas and the subtended solid angles scale in
+exactly the same way with $r$, so radiance is preserved: the inverse-square fall
+off of the solid angle is compensated by the foreshortening of the receiving
+area.}
+\label{fig:invariance}
+\end{figure}
+
+The practical consequence is important: light travelling on a straight path does
+not attenuate as the distance grows. What decreases with distance is the solid
+angle a patch occupies in the field of view, not its radiance. This is why a
+renderer computes radiance rather than flux at a pixel.
+
+\section{The BRDF}
+\label{sec:brdf}
+
+By \emph{direct illumination} we mean the phenomenon in which light from a source
+strikes an object without any intermediate bounce. In \emph{indirect
+illumination} the light hits other surfaces of the scene before reaching the
+object, so that the energy arriving at it is the product of repeated transfers
+through the surfaces previously struck. A photorealistic rendering must account
+for both, and the following chapters present solvers for each case.
+
+Light interacts with objects differently depending on the material they are made
+of, and every object consequently looks different according to that interaction.
+In the most general model, a ray hitting a surface at a point $\vect{x}$ in the
+incoming direction $\vect{\omega}_{\mathrm i}$ may leave the surface at another
+point $\vect{y}$ in the direction $\vect{\omega}_{\mathrm o}$; the function that
+describes this is the \emph{BSSRDF}, the bidirectional surface scattering
+reflectance distribution function, which is needed for subsurface scattering. If
+we assume that the light leaving a surface leaves from the very point where it
+arrived, the model collapses to the \emph{BRDF}, the bidirectional reflectance
+distribution function --- the assumption used throughout this thesis.
+
+\begin{definition}[BRDF]
+\label{def:brdf}
+The BRDF at a point $\vect{x}$ is the ratio between the differential radiance
+reflected in a direction $\vect{\omega}_{\mathrm o}$ and the differential irradiance
+incident through the solid angle $\mathrm{d}\vect{\omega}_{\mathrm i}$:
+\begin{equation}
+\label{eq:brdf}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o}) =
+\frac{\mathrm{d}\radiance(\vect{x},\vect{\omega}_{\mathrm o})}
+     {\mathrm{d}E(\vect{x},\vect{\omega}_{\mathrm i})} =
+\frac{\mathrm{d}\radiance(\vect{x},\vect{\omega}_{\mathrm o})}
+     {\radiance(\vect{x},\vect{\omega}_{\mathrm i})\,
+      \bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+      \mathrm{d}\vect{\omega}_{\mathrm i}}.
+\end{equation}
+\end{definition}
+
+Here $\vect{n}_{\vect{x}}$ is the normal to the surface at $\vect{x}$ and
+$\vect{\omega}_{\mathrm i}$ the incoming light direction; the dot product is the
+cosine of the angle between them (\Cref{fig:brdf-geometry}). Multiplying the BRDF
+by the incident radiance gives the amount of radiance coming from
+$\vect{\omega}_{\mathrm i}$ that is reflected towards $\vect{\omega}_{\mathrm o}$.
+The BRDF is thus a per-point description of the material: it maps incoming light
+to outgoing light. Empirical models for real materials are due to Lafortune
+\citep{Lafortune1997}; a thorough treatment of the subject is in Glassner
+\citep{Glassner1994}, and the modern synthesis in \citet{Pharr2023}.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-brdf}
+\caption{Geometry of the BRDF at a point $\vect{x}$: the incident direction
+$\vect{\omega}_{\mathrm i}$, the outgoing direction $\vect{\omega}_{\mathrm o}$, the
+normal $\vect{n}_{\vect{x}}$, the two angles $\theta_{\mathrm i}$ and
+$\theta_{\mathrm o}$, and the hemisphere
+$\OmegaH(\vect{n}_{\vect{x}})$ over which the incoming radiance is integrated.}
+\label{fig:brdf-geometry}
+\end{figure}
+
+\subsection{Properties of the BRDF}
+\label{sec:brdf-properties}
+
+\begin{property}[Range]
+\label{prop:brdf-range}
+A BRDF can take any non-negative value and can vary with the wavelength of the
+light.
+\end{property}
+
+\begin{property}[Parameters]
+\label{prop:brdf-parameters}
+The value of a BRDF is determined by three ingredients: the point on the surface,
+the incoming direction and the outgoing direction.
+\end{property}
+
+\begin{property}[Reciprocity]
+\label{prop:helmholtz}
+The value of the BRDF is unchanged when the incoming and the outgoing directions
+are exchanged --- \emph{Helmholtz reciprocity}:
+\begin{equation}
+\label{eq:helmholtz}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o}) =
+\brdf(\vect{x},\vect{\omega}_{\mathrm o}\!\rightarrow\!\vect{\omega}_{\mathrm i}).
+\end{equation}
+Intuitively, reversing the flow of light leaves the amount of reflected light the
+same. Because of this property we write
+$\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftrightarrow\!\vect{\omega}_{\mathrm o})$
+whenever the two directions may be swapped freely.
+\end{property}
+
+\begin{property}[Linearity in the incident radiance]
+\label{prop:brdf-linear}
+The value of a BRDF at a direction pair is not influenced by the radiance
+incident from other directions: the BRDF acts as a linear function over the whole
+hemisphere. Integrating \cref{eq:brdf} over the hemisphere
+$\OmegaH(\vect{n}_{\vect{x}})$ gives the total reflected radiance:
+\begin{align}
+\mathrm{d}\radiance(\vect{x},\vect{\omega}_{\mathrm o}) &=
+  \brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+  \mathrm{d}E(\vect{x},\vect{\omega}_{\mathrm i})
+  \label{eq:brdf-differential}\\
+\radiance(\vect{x},\vect{\omega}_{\mathrm o}) &=
+  \int_{\OmegaH} \brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+  \mathrm{d}E(\vect{x},\vect{\omega}_{\mathrm i}) \notag\\
+\label{eq:integral-radiance}
+&= \int_{\OmegaH} \brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+  \radiance(\vect{x},\vect{\omega}_{\mathrm i})\,
+  \bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+  \mathrm{d}\vect{\omega}_{\mathrm i}.
+\end{align}
+\end{property}
+
+\begin{proposition}[Conservation of energy]
+\label{prop:energy}
+The light reflected by a point of a surface, summed over all directions, is at
+most the light incident at that point: part of the incident energy is converted
+into other forms, heat for instance.
+\end{proposition}
+
+\begin{proof}[Sketch]
+The radiance incident over the hemisphere --- the total incoming energy --- is
+\begin{equation}
+E = \int_{\OmegaH(\vect{n}_{\vect{x}})}
+    \radiance(\vect{x},\vect{\omega}_{\mathrm i})\,
+    \bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+    \mathrm{d}\vect{\omega}_{\mathrm i},
+\end{equation}
+while the total reflected energy is
+\begin{equation}
+B = \int_{\OmegaH(\vect{n}_{\vect{x}})}
+    \radiance(\vect{x},\vect{\omega}_{\mathrm o})\,
+    \bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm o}\bigr)\,
+    \mathrm{d}\vect{\omega}_{\mathrm o}.
+\end{equation}
+Requiring $B \le E$ for every incoming field $\radiance$ and substituting
+\cref{eq:integral-radiance} yields the usual hemispherical-directional
+reflectance constraint
+\begin{equation}
+\label{eq:energy-constraint}
+\forall\,\vect{\omega}_{\mathrm i}:\quad
+\int_{\OmegaH(\vect{n}_{\vect{x}})}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm o}\bigr)\,
+\mathrm{d}\vect{\omega}_{\mathrm o} \;\le\; 1 .
+\end{equation}
+A complete demonstration is given in \citet[p.~34]{Dutre2003}.
+\end{proof}
+
+\section{Importance}
+\label{sec:importance}
+
+The original Italian text calls this quantity the \emph{potential}; the rendering
+literature calls it \emph{importance} or \emph{adjoint radiance}, and we keep the
+modern name. Two definitions are needed first.
+
+\begin{definition}[Image plane]
+\label{def:image-plane}
+The image plane is the plane of the scene on which the monitor is imagined to
+lie. A view transformation of a 3D scene is nothing but a projection that maps the
+coordinates of points in space to coordinates of points on the image plane.
+\end{definition}
+
+Every global illumination algorithm has to answer the same question: how much
+luminous energy is visible at each pixel of the image plane? Think of each pixel
+as a sensor that reacts to the light passing through it, and define the
+importance of a point-direction pair as the quantity that tells us whether that
+pair contributes to the image. For an emitter vertex,
+\begin{equation}
+\label{eq:potential-emission}
+\importance_{\mathrm e}(\vect{x},\vect{\omega}) =
+\begin{cases}
+1 & \text{if } (\vect{x},\vect{\omega}) \in S,\\
+0 & \text{otherwise},
+\end{cases}
+\end{equation}
+where $S$ is the set of rays that pass through the pixel under consideration
+(\Cref{fig:importance}). The importance $\importance_{\mathrm e}$ is thus a
+binary weight: it is one on the cone of directions that the camera accepts, zero
+everywhere else.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-importance}
+\caption{The importance field. $S$ is the set of rays that reach the eye through
+one pixel of the image plane; a vertex on a light path contributes to that pixel
+only if it lies inside $S$.}
+\label{fig:importance}
+\end{figure}
+
+Importance is complementary to radiance: radiance flows from the light sources
+through the scene towards the image plane, importance flows from the image plane
+through the scene towards the sources. Propagating it through the same scattering
+events gives the adjoint transport equation,
+\begin{equation}
+\label{eq:potential}
+\importance(\vect{x},\vect{\omega}_{\mathrm o}) =
+\int_{\OmegaH(\vect{n}_{\vect{x}})}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftarrow\!\vect{\omega}_{\mathrm o})\,
+\importance(\vect{x},\vect{\omega}_{\mathrm i})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+\mathrm{d}\vect{\omega}_{\mathrm i},
+\end{equation}
+and, exactly as for radiance, integrating over the hemisphere and adding the
+emission term yields
+\begin{equation}
+\label{eq:potenziale_integrale}
+\importance(\vect{x},\vect{\omega}_{\mathrm i}) =
+\importance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o}) +
+\int_{\OmegaH(\vect{n}_{\vect{x}})}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftarrow\!\vect{\omega}_{\mathrm o})\,
+\importance(\vect{x},\vect{\omega}_{\mathrm i})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+\mathrm{d}\vect{\omega}_{\mathrm i}.
+\end{equation}
+
+\section{Flux and the measurement equation}
+\label{sec:flux}
+
+A global illumination algorithm computes radiance averaged over a chosen set of
+points and directions. Ideally one would evaluate radiance at every point of the
+scene, which is impossible in practice, so the computation is restricted to a
+subset of points of interest. The radiance crossing an area $A$ is measured
+through the flux, integrating the radiance distribution over all the points and
+directions belonging to $A$:
+\begin{equation}
+\label{eq:flusso:radiance}
+\flux(S) = \int_{A}\!\int_{\OmegaH}
+\radiance(\vect{x},\vect{\omega})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}\bigr)\,
+\mathrm{d}\vect{\omega}\,\mathrm{d}A_{\vect{x}}.
+\end{equation}
+With the importance field of \Cref{sec:importance} the same quantity becomes the
+\emph{measurement equation}, which restricts the integration to the rays the
+camera actually accepts:
+\begin{equation}
+\label{eq:flusso:radiance_potenziale}
+\flux(S) = \int_{A}\!\int_{\OmegaH}
+\radiance(\vect{x},\vect{\omega})\,
+\importance(\vect{x},\vect{\omega})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}\bigr)\,
+\mathrm{d}\vect{\omega}\,\mathrm{d}A_{\vect{x}}.
+\end{equation}
+Equation~\eqref{eq:flusso:radiance_potenziale} is the object both the path tracing
+and the light tracing estimators approximate: the first by walking the radiance
+side, the second by walking the importance side.
+
+\section{Materials and their behaviour}
+\label{sec:tipi_materiale}
+
+To understand what a light ray can do when it meets a surface it is enough to
+study a simplified material. When a ray travelling in a medium of index
+$\eta_1$ (air, say) meets the interface with a medium of index $\eta_2$ (water,
+say) it is called the \emph{incident ray}; at the point of incidence it gives rise
+to two further rays, a \emph{reflected} ray $\vect{\theta}_{\mathrm r}$ and a
+\emph{refracted} (transmitted) ray $\vect{\theta}_{\mathrm t}$
+(\Cref{fig:refl-refr}).
+
+\begin{definition}[Angle of incidence]
+The angle between the incident ray and the normal to the surface.
+\end{definition}
+\begin{definition}[Angle of reflection]
+The angle between the reflected ray and the normal.
+\end{definition}
+\begin{definition}[Angle of refraction]
+The angle between the refracted ray and the normal.
+\end{definition}
+
+The reflected ray ``bounces'' off the interface and continues inside the first
+medium, governed by the angle of incidence $\theta_1$. The refracted ray is
+transmitted into the second medium and continues in a slightly different
+direction, set by the angle of refraction $\theta_2$. Passing from a less dense to
+a denser medium, the refracted ray bends towards the normal, so $\theta_2 <
+\theta_1$; the opposite passage bends it away from the normal, so $\theta_2 >
+\theta_1$. The reflected ray, the refracted ray and the normal all lie in the same
+plane --- the \emph{law of reflection} --- and the relation between the angles is
+Snell's law, $\eta_1\sin\theta_1 = \eta_2\sin\theta_2$.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-refraction}
+\caption{Reflection and refraction at the interface between two media of
+refractive index $\eta_1$ and $\eta_2$.}
+\label{fig:refl-refr}
+\end{figure}
+
+This model is the starting point for a classification of materials. Confronted
+with a light path, a surface reacts in ways that depend on its composition, and
+the behaviours fall into two broad categories.
+
+\begin{itemize}[leftmargin=1.4em,itemsep=4pt]
+\item \textbf{Specular.} A specular reflection occurs when an incident ray forming
+an angle $\theta_{\mathrm i}$ with the normal produces a single reflected ray at
+angle $\theta_{\mathrm r}$ with $\theta_{\mathrm i} = \theta_{\mathrm r}$
+(\Cref{fig:spec}, left). If the material has a refractive index different from
+that of the medium the ray comes from, refraction takes place as well
+(\Cref{fig:refl-refr}), which is the case of transparent surfaces.
+\item \textbf{Diffuse.} A diffuse reflection occurs when a single incident ray is
+reflected not in one direction but spread over the hemisphere. An ideally
+diffusive surface scatters light uniformly in all directions, and to any observer
+it looks the same from every viewing point (\Cref{fig:spec}, right).
+\end{itemize}
+
+The reflectance $\rho_{\mathrm d} \in [0,1]$ is the fraction of incident energy
+that a diffuse surface reflects.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-specular-diffuse}
+\caption{Specular (left) and perfectly diffuse (right) reflection from the same
+incoming beam. A mirror keeps the beam coherent, which is why it preserves
+images; a diffuser scrambles the directions, which is why it looks the same from
+every angle.}
+\label{fig:spec}
+\end{figure}
+
+\section{Shading models}
+\label{sec:shading-models}
+
+Most real materials have both characteristics, or a BRDF far too complex to write
+down exactly. \emph{Shading models} approximate the behaviour of families of
+materials. They are functions of the outgoing direction $\vect{\omega}_{\mathrm o}$
+towards the observer and of the incoming direction $\vect{\omega}_{\mathrm i}$
+towards the light (\Cref{fig:shading}); the classical ones are collected below.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-shading}
+\caption{Vectors used by the classical shading models at a point $\vect{x}$:
+normal $\vect{n}$, light direction $\vect{\omega}_{\mathrm i}$, view direction
+$\vect{\omega}_{\mathrm o}$, reflection direction $\vect{\theta}_{\mathrm r}$ and
+the half-vector $\vect{h}$ of Blinn-Phong.}
+\label{fig:shading}
+\end{figure}
+
+\subsection{Lambert's model}
+\label{sec:lambert}
+
+The simplest model, used mostly for diffuse surfaces, has a constant BRDF:
+\begin{equation}
+\label{eq:lambert}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftrightarrow\!\vect{\omega}_{\mathrm o})
+= k_{\mathrm d} = \frac{\rho_{\mathrm d}}{\pi}.
+\end{equation}
+Lambert's model states that the brightness of a surface does not depend on the
+position of the observer, only on the position of the light relative to the
+surface; reflection is treated as uniform in every direction. The factor $\pi$
+keeps \cref{eq:energy-constraint} satisfied for $\rho_{\mathrm d}\le 1$.
+
+\subsection{Phong's model}
+\label{sec:phong}
+
+Phong's empirical model adds a specular lobe around the mirror direction:
+\begin{equation}
+\label{eq:phong}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftrightarrow\!\vect{\omega}_{\mathrm o})
+= k_{\mathrm d} + k_{\mathrm s}\,
+  \bigl(\vect{\theta}_{\mathrm r}\!\cdot\!\vect{\omega}_{\mathrm o}\bigr)^{n},
+\end{equation}
+where $n$ controls the sharpness of the highlight. Phong reflectance is a local
+illumination model that lends a fair degree of realism to solid objects by
+combining three terms at every surface point: diffusion, specular reflection and
+ambient light. See \citet{Phong1975a}.
+
+\subsection{Blinn-Phong and modified Blinn-Phong}
+\label{sec:blinn-phong}
+
+Blinn-Phong replaces the reflection direction with the half-vector $\vect{h}$,
+normalised sum of $\vect{\omega}_{\mathrm i}$ and $\vect{\omega}_{\mathrm o}$, which
+is cheaper because it does not require $\vect{\theta}_{\mathrm r}$:
+\begin{equation}
+\label{eq:blinn}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftrightarrow\!\vect{\omega}_{\mathrm o})
+= k_{\mathrm d} + k_{\mathrm s}\,
+  \frac{\bigl(\vect{n}\!\cdot\!\vect{h}\bigr)^{n}}
+       {\vect{n}\!\cdot\!\vect{\omega}_{\mathrm i}}.
+\end{equation}
+The model has limits: it does not conserve energy, it does not satisfy Helmholtz
+reciprocity, and it does not describe materials realistically. The
+\emph{modified} Blinn-Phong model removes the normalising denominator,
+\begin{equation}
+\label{eq:blinn-mod}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftrightarrow\!\vect{\omega}_{\mathrm o})
+= k_{\mathrm d} + k_{\mathrm s}\bigl(\vect{n}\!\cdot\!\vect{h}\bigr)^{n},
+\end{equation}
+which fixes part of the problem and is the form used by most real-time engines of
+the period.
+
+\subsection{Cook-Torrance}
+\label{sec:cook-torrance}
+
+Blinn-Phong cannot emulate realistic materials through its BRDF, which is why
+physically based models such as Cook-Torrance exist. Cook-Torrance assumes that a
+surface is a random collection of tiny smooth facets --- the microfacet theory ---
+so that an incoming ray may hit any one of them:
+\begin{equation}
+\label{eq:cook-torrance}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\leftrightarrow\!\vect{\omega}_{\mathrm o})
+= k_{\mathrm d} +
+  \frac{F(\beta)\,D(\theta_{\mathrm h})\,G}
+       {4\,\bigl(\vect{n}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)
+            \bigl(\vect{n}\!\cdot\!\vect{\omega}_{\mathrm o}\bigr)}.
+\end{equation}
+The three non-diffuse factors are the \emph{Fresnel} term, the microfacet
+distribution $D$, and the geometry (self-shadowing and masking) term $G$. The
+model describes what happens when light meets an interface between two media of
+different refractive index, and therefore how the intensity of the incoming ray is
+split between the reflected and the refracted ray: when a ray strikes a smooth
+surface, the light that is reflected depends on the composition of the material,
+the wavelength, the surface geometry and the direction of arrival. The original
+paper is \citet{Torrance1981}.
+
+\begin{definition}[Fresnel reflectance]
+\label{def:fresnel}
+\begin{align}
+r_{\mathrm p} &= \frac{\eta_2 \cos \theta_1 - \eta_1 \cos \theta_2}
+                     {\eta_2 \cos \theta_1 + \eta_1 \cos \theta_2},
+&\quad
+r_{\mathrm s} &= \frac{\eta_1 \cos \theta_1 - \eta_2 \cos \theta_2}
+                     {\eta_1 \cos \theta_1 + \eta_2 \cos \theta_2},
+\end{align}
+where $r_{\mathrm p}$ and $r_{\mathrm s}$ are the components parallel and
+perpendicular to the plane of incidence, and $\eta_1$, $\eta_2$ are the
+refractive indices of the two media.
+\end{definition}
+
+\section{The rendering equation}
+\label{sec:rendering-equation}
+
+We now have every ingredient needed to state the \emph{rendering equation}.
+Global illumination methods exist to simulate all the possible light paths; the
+problem was first posed and analysed in Kajiya's paper \emph{The rendering
+equation} \citep{Kajiya1986}, which formalised a single expression able to account
+for most luminous phenomena. The equation rests on conservation of energy: energy
+transformed into other forms still sums to a constant in an isolated system.
+
+The most common form is the \emph{hemispherical} one, written for the energy
+balance at a point $\vect{x}$. Let $\radiance(\vect{x},\vect{\omega}_{\mathrm o})$ be
+the radiance leaving the surface at $\vect{x}$ in direction
+$\vect{\omega}_{\mathrm o}$, and let $\radiance_{\mathrm r}$ be the part of it that
+was reflected after arriving at $\vect{x}$ from all incoming directions. Energy
+conservation says that the total outgoing radiance is the sum of the emitted and
+the reflected contributions:
+\begin{equation}
+\label{eq:rendering-split}
+\radiance(\vect{x},\vect{\omega}_{\mathrm o}) =
+\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o}) +
+\radiance_{\mathrm r}(\vect{x},\vect{\omega}_{\mathrm o}).
+\end{equation}
+From the definition of the BRDF \eqref{eq:brdf},
+\begin{equation}
+\label{eq:brdf-recall}
+\radiance_{\mathrm r}(\vect{x},\vect{\omega}_{\mathrm o}) =
+\int_{\OmegaH(\vect{n}_{\vect{x}})}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+\radiance(\vect{x},\vect{\omega}_{\mathrm i})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+\mathrm{d}\vect{\omega}_{\mathrm i},
+\end{equation}
+and combining the two gives the equation.
+
+\begin{definition}[Rendering equation]
+\label{def:rendering}
+\begin{equation}
+\label{eq:rendering}
+\radiance(\vect{x},\vect{\omega}_{\mathrm o}) =
+\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o}) +
+\int_{\OmegaH(\vect{n}_{\vect{x}})}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+\radiance(\vect{x},\vect{\omega}_{\mathrm i})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+\mathrm{d}\vect{\omega}_{\mathrm i}.
+\end{equation}
+\end{definition}
+
+In words (\Cref{fig:rendering-equation}): $\radiance(\vect{x},\vect{\omega}_{\mathrm o})$
+is the radiance leaving the point $\vect{x}$ of the surface in direction
+$\vect{\omega}_{\mathrm o}$; $\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o})$
+is what the point emits itself; the integral is the reflected part, obtained by
+summing over every incoming direction of the hemisphere the product of the
+incident radiance $\radiance(\vect{x},\vect{\omega}_{\mathrm i})$, the BRDF and the
+geometric term $\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}$.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-rendering-equation}
+\caption{The terms of the rendering equation at a surface point: emitted
+radiance, incident radiance arriving from the whole hemisphere, and the outgoing
+radiance towards the observer.}
+\label{fig:rendering-equation}
+\end{figure}
+
+The equation can equally be written with the importance field, since invariance
+along straight paths holds for importance as well: one considers the energy
+emitted at the point and the contribution coming from other reflections, and
+$\importance_{\mathrm e}$ measures how much a surface matters for the final
+image, taking only the values $0$ and $1$ (\Cref{eq:potential}).
+
+\Cref{eq:rendering} is an integral equation of the unknown $\radiance$: the
+quantity we want appears inside the integral, because the radiance arriving at
+$\vect{x}$ is itself the radiance leaving other points, which in turn depends on
+$\vect{x}$. The next chapter identifies it as a Fredholm equation of the second
+kind and studies how to solve it.

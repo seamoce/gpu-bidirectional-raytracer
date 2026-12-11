@@ -1,0 +1,47 @@
+// Path tracing
+computeImage(eye)
+    for each pixel
+        radiance <- 0
+        H <- integral(h(p))                  // contribution weight
+        for each sample
+            build the ray from the point of view
+            radiance <- radiance + rad(ray) * h(p)
+        end for
+        radiance <- radiance / (#samples * H)
+    end for
+
+rad(ray)
+    x <- nearest intersection point in the scene
+    return ( Le(x, eye - x) + computeRadiance(x, eye - x) )
+
+computeRadiance(x, dir)
+    estimatedRadiance <- directIllumination(x, dir)
+    estimatedRadiance <- estimatedRadiance + indirectIllumination(x, dir)
+    return estimatedRadiance
+
+directIllumination(x, theta)
+    estimatedRadiance <- 0
+    for all shadow rays
+        select a light source k
+        sample a point y on the source k
+        estimatedRadiance <- estimatedRadiance +
+            Le * BRDF * radianceTransfer(x, y) / (pdf(k) * pdf(y|k))
+    end for
+    estimatedRadiance <- estimatedRadiance / #paths
+    return estimatedRadiance
+
+indirectIllumination(x, theta)
+    estimatedRadiance <- 0
+    if not absorbed                       // Russian roulette
+        for all secondary paths
+            sample a direction psi on the hemisphere
+            y <- trace(x, psi)
+            estimatedRadiance <- estimatedRadiance +
+                compute_radiance(y, -psi) * BRDF * cos(Nx, psi) / pdf(psi)
+        end for
+        estimatedRadiance <- estimatedRadiance / #paths
+    end if
+    return estimatedRadiance / (1 - absorption)
+
+radianceTransfer(x, y)
+    return G(x, y) * V(x, y)             // geometric term * visibility

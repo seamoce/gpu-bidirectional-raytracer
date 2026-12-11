@@ -1,0 +1,33 @@
+for each pixel of the image
+    create a ray starting at the eye and crossing this pixel
+
+    NearestT <- INFINITY          // closest hit found so far
+    NearestObject <- NULL
+
+    for each object of the scene
+        if the ray intersects this object
+            if the distance t is smaller than NearestT
+                NearestT <- t
+                NearestObject <- this object
+            end if
+        end if
+    end for
+
+    if NearestObject = NULL
+        colour the pixel with the background colour
+    else
+        // direct illumination: is the point in shadow?
+        shoot one shadow ray per light source
+
+        colour <- shade(NearestObject, NearestT)
+
+        if NearestObject is reflective
+            colour <- colour + RayTracing(reflected ray)   // recursion
+        end if
+        if NearestObject is transparent
+            colour <- colour + RayTracing(refracted ray)   // recursion
+        end if
+
+        colour the pixel with the resulting colour
+    end if
+end for

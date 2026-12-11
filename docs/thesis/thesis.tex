@@ -1,0 +1,60 @@
+% ===========================================================================
+%  Bidirectional Path Tracing — A global illumination method on the GPU
+%  Simone Celestino — University of Naples "Federico II"
+%
+%  English edition of the 2013 master's thesis, translated, revised and
+%  re-typeset.  Build:  make            (tectonic)
+%                      latexmk -pdf    (TeX Live / MiKTeX / Overleaf)
+% ===========================================================================
+\documentclass[a4paper,11pt,twoside,openright,headings=small]{book}
+
+\input{preamble.tex}
+
+\begin{document}
+
+% -------------------------------------------------------------- front matter
+\frontmatter
+\input{front/titlepage}
+\input{front/dedication}
+\input{front/abstract}
+\input{front/acknowledgements}
+
+\tableofcontents
+
+\begingroup
+\hypersetup{pageanchor=false}
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Figures}
+\listoffigures
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Tables}
+\listoftables
+\cleardoublepage
+\phantomsection
+\addcontentsline{toc}{chapter}{List of Listings}
+\lstlistoflistings
+\endgroup
+
+\input{front/notation}
+
+% -------------------------------------------------------------- main matter
+\mainmatter
+\include{chapters/01-introduction}
+\include{chapters/02-mathematical-model}
+\include{chapters/03-solution-methods}
+\include{chapters/04-algorithms}
+\include{chapters/05-implementation}
+\include{chapters/06-results}
+\include{chapters/07-conclusions}
+
+% -------------------------------------------------------------- back matter
+\backmatter
+\bibliography{references}
+\addcontentsline{toc}{chapter}{Bibliography}
+
+\appendix
+\include{appendices/reproduction}
+
+\end{document}

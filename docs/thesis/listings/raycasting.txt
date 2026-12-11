@@ -1,0 +1,18 @@
+Algorithm RayCasting()
+    define the objects of the scene
+    specify the material of each object
+    define the light sources
+
+    for each pixel (i, j)
+        launch a ray from the observer towards the scene,
+        through the centre of the pixel on the image plane
+        compute the nearest intersection with an object, if any
+
+        if the ray hits an object
+            use the material and the light specification
+            to compute the colour of the pixel
+        else
+            set the pixel to the background colour
+        end if
+    end for
+end Algorithm

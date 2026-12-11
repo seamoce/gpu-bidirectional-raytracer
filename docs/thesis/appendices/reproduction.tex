@@ -1,0 +1,106 @@
+% ===========================================================================
+%  Appendix A — Reproducing the work
+% ===========================================================================
+\chapter{Reproducing the Work}
+\label{app:reproduction}
+
+The renderer that accompanies this document lives at
+\url{https://github.com/sim186/gpu_bidirectional_raytracer}. The 2013 measurements
+cannot be re-run --- the hardware is gone --- but every phenomenon the chapters describe
+can be produced on a current machine, and the source layout maps one to one onto the
+pseudocode of \Cref{chap:algorithms,chap:implementation}.
+
+\section{Building}
+\label{sec:build}
+
+\begin{lstlisting}[style=pseudo, language={},
+  caption={Build targets; each one is skipped automatically if its toolchain is absent},
+  label={lst:build}]
+make            # everything this machine supports
+make test       # unit tests, no GPU required
+make cpu        # build/bdpt-cpu    (C11, OpenMP optional)
+make metal      # build/bdpt-metal  (macOS 11+, Xcode command line tools)
+make cuda       # build/bdpt-cuda   (CUDA Toolkit 11+, e.g. NVCC_ARCH=-arch=sm_86)
+\end{lstlisting}
+
+The dependency graph points one way, \texttt{apps} $\rightarrow$
+\texttt{backends} $\rightarrow$ \texttt{host} $\rightarrow$ \texttt{kernel}: the
+\texttt{kernel} directory contains the light transport of \Cref{chap:algorithms} as header-only
+code and nothing else.
+
+\section{Rendering the scenes of this thesis}
+\label{sec:scenes}
+
+\begin{lstlisting}[style=pseudo, language={},
+  caption={Producing the images discussed in \Cref{chap:results}},
+  label={lst:run}]
+# the classic Cornell box, 512 samples per pixel, headless
+./build/bdpt-cpu --width 640 --height 480 --spp 512 \
+    -o cornell.ppm assets/scenes/cornell.scn
+
+# caustics through a glass sphere -- Test 3
+./build/bdpt-metal --headless --spp 512 -o caustic.ppm \
+    assets/scenes/caustic.scn
+
+# the same frame on the GPU, then compared with the CPU reference
+./build/bdpt-cuda --spp 512 -o caustic_gpu.ppm assets/scenes/caustic.scn
+python3 tests/tools/compare_images.py caustic.ppm caustic_gpu.ppm
+\end{lstlisting}
+
+Both binaries accept \texttt{--width}, \texttt{--height}, \texttt{--spp},
+\texttt{--seed}, \texttt{--vpls}, \texttt{--depth}, \texttt{--light-depth} and
+\texttt{--out}. With the same seed the images agree up to floating-point differences,
+which is the practical form of the statement that the estimator is unbiased and the
+backends implement it identically.
+
+\section{The knobs that produced Test 2}
+\label{sec:knobs}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{Option} & \textbf{Effect on the image}\\
+\midrule
+\texttt{--vpls N} & number of light paths per frame, that is the size of the virtual
+light buffer. More VLPs, less noise per frame, more memory traffic.\\
+\texttt{--light-depth N} & how far a light path may continue past its first diffuse hit.
+The default $N=1$ is the fast mode; Test 2.a is the study of what happens when $N$ grows.\\
+\texttt{--depth N} & maximum number of vertices on the camera path, the classical
+recursion depth of \Cref{sec:path-tracing-algo}.\\
+\texttt{--seed S} & the PCG stream. Changing it changes the noise pattern, not the
+converged image --- the visible proof that the estimator is unbiased.\\
+\bottomrule
+\end{tabularx}
+\caption{The parameters that correspond to the configuration studies of
+\Cref{sec:test2}.}
+\label{tab:knobs}
+\end{table}
+
+\section{Reading the code against the text}
+\label{sec:reading-code}
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabularx}{\textwidth}{@{}l X@{}}
+\toprule
+\textbf{In this thesis} & \textbf{In the repository}\\
+\midrule
+\Cref{lst:raycasting}, \Cref{lst:raytracing} &
+  \texttt{src/kernel/rt\_geometry.h} --- rays, spheres, nearest intersection\\
+\Cref{lst:pathtracing} &
+  \texttt{src/kernel/rt\_sampling.h}, \texttt{rt\_scattering.h} --- cosine
+  hemisphere sampling, the three materials\\
+\Cref{lst:bdpt}, \Cref{lst:light-rendering}, \Cref{lst:samplelights} &
+  \texttt{src/kernel/rt\_integrator.h} --- the light pass and the camera pass\\
+\Cref{sec:vlp} & \texttt{RtVirtualLight}, \texttt{RT\_DEFAULT\_VIRTUAL\_LIGHT\_COUNT}\\
+\Cref{tab:cuda_function}, \Cref{lst:conf_kernel} &
+  \texttt{src/kernel/rt\_platform.h}, \texttt{src/backends/cuda/}\\
+\Cref{sec:openmp} & \texttt{src/backends/cpu/cpu\_path\_tracer.c}\\
+\bottomrule
+\end{tabularx}
+\caption{Where each algorithm of \Cref{chap:algorithms} lives today.}
+\label{tab:codemap}
+\end{table}

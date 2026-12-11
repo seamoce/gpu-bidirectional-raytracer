@@ -1,0 +1,37 @@
+% Classification of the solution methods
+\begin{tikzpicture}[
+  x=1cm,y=1cm,
+  head/.style ={font=\sffamily\scriptsize\bfseries, text=white, align=center,
+                minimum width=6.6cm, minimum height=0.75cm, rounded corners=2pt},
+  leaf/.style ={font=\sffamily\scriptsize, text=ink, align=center,
+                draw=ink!35, fill=white, text width=6.4cm, minimum width=6.6cm,
+                minimum height=0.85cm, rounded corners=2pt, line width=0.6pt},
+]
+% --- left family -----------------------------------------------------------
+\node[head, fill=ink!70] (h1) at (0,0) {Incomplete solutions\\
+      \upshape\scriptsize deterministic approximation};
+\node[leaf, below=3mm of h1] (a1) {\textbf{Ray casting} --- first hit only,
+      no recursion \hfill \vtag{view dep.}};
+\node[leaf, below=2mm of a1] (a2) {\textbf{Ray tracing} (Whitted) --- recursive
+      mirror/glass \hfill \vtag{view dep.}};
+\node[leaf, below=2mm of a2] (a3) {\textbf{Radiosity} (Goral \emph{et al.}) ---
+      diffuse form-factor system \hfill \vtag{view indep.}};
+\draw[->, draw=ink!45, line width=0.7pt] (h1) -- (a1);
+\draw[-, draw=ink!25, line width=0.6pt] (a1) -- (a2);
+\draw[-, draw=ink!25, line width=0.6pt] (a2) -- (a3);
+% --- right family ----------------------------------------------------------
+\begin{scope}[shift={(7.6,0)}]
+\node[head, fill=accent] (h2) at (0,0) {Stochastic solutions\\
+      \upshape\scriptsize Monte Carlo, unbiased in the limit};
+\node[leaf, below=3mm of h2] (b1) {\textbf{Path tracing} --- gathering from the
+      camera \hfill \vtag{view dep.}};
+\node[leaf, below=2mm of b1] (b2) {\textbf{Light tracing} --- shooting from the
+      sources \hfill \vtag{view dep.}};
+\node[leaf, below=2mm of b2, draw=warm!90, fill=warm!16, line width=0.9pt]
+      (b3) at (0,-3.6) {\textbf{Bidirectional path tracing} --- both walks, joined
+      by shadow rays\\ \upshape\scriptsize\bfseries this thesis};
+\draw[->, draw=accent!70, line width=0.7pt] (h2) -- (b1);
+\draw[-, draw=ink!25, line width=0.6pt] (b1) -- (b2);
+\draw[-, draw=ink!25, line width=0.6pt] (b2) -- (b3);
+\end{scope}
+\end{tikzpicture}

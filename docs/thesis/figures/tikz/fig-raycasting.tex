@@ -1,0 +1,29 @@
+% Ray casting: primary ray, nearest hit
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  % ---------- (a) one primary ray -----------------------------------------
+  \begin{scope}[shift={(0,0)}]
+    \eyeglyph[scale=1.5]
+    \draw[image plane] (1.15,-0.95) rectangle (1.35,0.95);
+    \fill[accent!40, draw=accent, line width=0.6pt] (1.15,-0.12) rectangle (1.35,0.12);
+    \fill[ink!10, draw=ink!60, line width=0.7pt] (3.0,-1.15) circle (0.72);
+    \fill[ink!10, draw=ink!60, line width=0.7pt] (4.55,-0.35) circle (0.95);
+    \draw[eye ray, line width=1pt] (1.35,0) -- (3.62,-0.42);
+    \fill[hit point] (3.62,-0.42) circle (1.9pt);
+    \node[note, align=center, anchor=north] at (2.3,-1.5)
+      {the first surface met\\ gives the pixel colour};
+  \end{scope}
+  % ---------- (b) several candidates --------------------------------------
+  \begin{scope}[shift={(6.4,0)}]
+    \eyeglyph[scale=1.5]
+    \draw[image plane] (1.15,-0.95) rectangle (1.35,0.95);
+    \fill[accent!40, draw=accent, line width=0.6pt] (1.15,-0.12) rectangle (1.35,0.12);
+    \fill[ink!10, draw=ink!60, line width=0.7pt] (2.75,-0.55) circle (0.62);
+    \fill[ink!10, draw=ink!60, line width=0.7pt] (4.35,-0.25) circle (0.9);
+    \draw[eye ray, line width=1pt] (1.35,0) -- (3.3,-0.83);
+    \draw[probe ray] (3.3,-0.83) -- (4.0,-0.6);
+    \fill[hit point] (3.3,-0.83) circle (1.9pt);
+    \fill[draw=ink!40, fill=white, inner sep=0] (4.0,-0.6) circle (1.7pt);
+    \node[note, align=center, anchor=north] at (2.6,-1.5)
+      {only the nearest $t_{\mathrm{hit}}$ survives};
+  \end{scope}
+\end{tikzpicture}

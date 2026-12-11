@@ -1,0 +1,569 @@
+% ===========================================================================
+%  Chapter 3 — Solution Methods
+% ===========================================================================
+\chapter{Solution Methods}
+\label{chap:methods}
+
+This chapter studies how the rendering equation is solved. The equation is an
+integral equation of the unknown radiance, and it belongs to the family of
+\emph{Fredholm integral equations of the second kind}; the classification of the
+methods below follows two axes: whether the solution is view dependent, and
+whether it is exact in the limit (unbiased) or merely an approximation. For the
+numerical analysis of Fredholm equations the reference is Atkinson
+\citep{Atkinson1997}.
+
+\section{Fredholm integral equations}
+\label{sec:fredholm}
+
+An integral equation is one in which the unknown function appears under the
+integral sign. A homogeneous equation of the second kind can be written
+\begin{equation}
+\label{eq:fredholm-homogeneous}
+y(\vect{x}) = \int_{a}^{\vect{x}} K(\vect{x},\vect{z})\,y(\vect{z})\,\mathrm{d}\vect{z},
+\end{equation}
+with $K(\vect{x},\vect{z})$ the \emph{kernel} of the equation. If one of the two
+extremes of the integration interval depends on $\vect{x}$ the equation is a
+\emph{Volterra} equation; if both extremes are fixed it is a Fredholm equation.
+
+\begin{definition}[Fredholm integral equation of the second kind]
+\label{def:fredholm}
+\begin{equation}
+\label{eq:fredholm}
+y(\vect{x}) = f(\vect{x}) + \int_{a}^{b} K(\vect{x},\vect{z})\,y(\vect{z})\,
+\mathrm{d}\vect{z},
+\end{equation}
+where $K(\vect{x},\vect{z})$ is the kernel and $f(\vect{x})$ a known function, and
+$y(\vect{x})$ is sought, in general at a finite set of points
+$\vect{x}_1,\dots,\vect{x}_n \in [a,b]$.
+\end{definition}
+
+Comparing \cref{eq:fredholm} with the rendering equation
+\eqref{eq:rendering} the correspondence is immediate:
+
+\begin{center}
+\small
+\begin{tabularx}{0.96\textwidth}{@{}l X l@{}}
+\toprule
+\textbf{Fredholm} & \textbf{Rendering} & \textbf{Role}\\
+\midrule
+$y(\vect{x})$ & $\radiance(\vect{x},\vect{\omega}_{\mathrm o})$ & unknown\\
+$f(\vect{x})$ & $\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o})$ & emitted term\\
+$K(\vect{x},\vect{z})$ &
+$\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})
+ \bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)$ &
+ transport kernel\\
+$\int_a^b$ & $\int_{\OmegaH(\vect{n}_{\vect{x}})}$ & integration over the hemisphere\\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+The kernel of the rendering equation is not square-integrable in the naive sense
+because radiance is defined over point-direction pairs, but the analogy is exact
+enough to import the theory: existence and uniqueness follow the same lines, and
+so does the Monte Carlo treatment. A Markov-chain view of the same problem is in
+\citet{Doucet2010}.
+
+\section{View dependent versus view independent}
+\label{sec:view-dependence}
+
+Global illumination methods are classified by their dependence on the viewpoint.
+
+\subsection*{View-dependent methods}
+The illumination is computed for one camera only, estimating what the observer
+perceives without pre-computing anything about the scene as a whole. Ray tracing
+is the classical example, and so are path tracing and bidirectional path tracing,
+introduced by Lafortune \citep{Lafortune1993}.
+\emph{Advantage:} complex BRDFs can be evaluated, so a large number of luminous
+phenomena --- specular reflections, refractions, caustics --- are reproduced, and
+the memory footprint is small because nothing is cached.
+\emph{Disadvantage:} the computational cost is high, and it must be paid again for
+every new viewpoint.
+
+\subsection*{View-independent methods}
+These do not depend on the position of the virtual camera. The global illumination
+of the scene is computed once, stored, and then any number of views can be
+generated cheaply. Radiosity \citep{Goral1984} is the archetype.
+\emph{Advantage:} many views at little extra cost.
+\emph{Disadvantage:} a large amount of data must be stored, which forces
+mathematical simplifications --- typically a purely diffuse model --- and those
+simplifications are precisely what makes the solution incomplete.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-taxonomy}
+\caption{The methods compared in this chapter, arranged by the two axes that
+matter: view dependence, and whether the method converges to the exact solution of
+\cref{eq:rendering}. The shaded box is the method implemented in this thesis.}
+\label{fig:taxonomy}
+\end{figure}
+
+\section{Methods with incomplete solutions}
+\label{sec:incomplete}
+
+Most of the methods illustrated in this section do not solve the rendering
+equation completely; they introduce important approximations that nevertheless
+give satisfying and reliable results.
+
+\subsection{Ray casting}
+\label{sec:raycasting}
+To understand this family of algorithms the \emph{ray casting} technique must be
+explained first, as described by Roth \citep{Roth1982}. It consists of tracing
+geometric rays --- straight lines --- that start at the observer's eye and travel
+into the scene in a given direction, in order to simulate the paths of light.
+
+The simplicity of the method is also its limit: only the light incident at the
+point struck by the ray is computed, with no recursion. Reflection and refraction
+cannot be obtained, nor can shadows, because a ray emitted towards the scene stops
+at the first object it meets.
+
+\subsection{Ray tracing}
+\label{sec:raytracing-method}
+\emph{Ray tracing}, also called \emph{recursive ray tracing}, was introduced by
+Whitted \citep{Whitted1980} in 1980. As the name suggests, the core of the method
+is recursion. By computing the interaction between the objects of the scene
+precisely it returns colour and shadow information and models several luminous
+phenomena, with particularly accurate results on specular surfaces. Like any
+algorithm that attacks the rendering equation, ray tracing must find the visible
+surface closest to a point $\vect{x}$ along a ray shot in direction
+$\vect{\omega}$: this is the \emph{visibility problem}.
+
+\begin{definition}[Visibility function]
+\label{def:visibility}
+For two points $\vect{x},\vect{y}$ on the surfaces of a scene $A$,
+\begin{equation}
+\label{eq:visibility}
+V(\vect{x},\vect{y}) =
+\begin{cases}
+1 & \text{if } \vect{x} \text{ and } \vect{y} \text{ see each other},\\
+0 & \text{otherwise}.
+\end{cases}
+\end{equation}
+\end{definition}
+
+Solving the rendering equation in full is expensive, so Whitted's intuition was to
+reverse the natural direction of light: starting from the point of observation,
+rays are traced through the image plane until they hit objects in the scene. At an
+intersection, one ray is reflected specularly according to the law of reflection
+and another is transmitted according to Snell's law (\Cref{sec:tipi_materiale}).
+The illumination of an object is decided by the \emph{shadow rays}: a shadow ray
+establishes whether a point of a surface is visible from a light source; if it is
+not, the point is \emph{occluded}. The rendering equation specialised to this model
+becomes
+\begin{equation}
+\label{eq:whitted}
+\begin{split}
+\radiance(\vect{x},\vect{\omega}_{\mathrm o}) =
+\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o})
+&+ k_{\mathrm r}\,\radiance\bigl(r(\vect{x},\vect{\theta}_{\mathrm r}),
+   \vect{\theta}_{\mathrm r}\bigr)\\
+&+ k_{\mathrm t}\,\radiance\bigl(r(\vect{x},\vect{\theta}_{\mathrm t}),
+   \vect{\theta}_{\mathrm t}\bigr),
+\end{split}
+\end{equation}
+where $r(\vect{x},\vect{\omega})$ is the nearest intersection along the ray,
+$\vect{\theta}_{\mathrm r}$ and $\vect{\theta}_{\mathrm t}$ are the ideal reflection
+and refraction directions, and $k_{\mathrm r}$, $k_{\mathrm t}$ the corresponding
+coefficients. Following ray casting, the visible surfaces are found by intersecting
+the ray $\vect{z}(t) = \vect{o} + t\vect{\omega}$, $t \ge 0$, with every primitive of
+the scene: each intersection is a hit $\vect{z}_{\mathrm{hit}} =
+\vect{z}(t_{\mathrm{hit}})$ and the visible surface is the one with the smallest
+$t_{\mathrm{hit}}$. Glassner's book remains the best panoramic treatment of the
+subject \citep{Glassner1994}.
+
+\subsection{Radiosity}
+\label{sec:radiosity-method}
+Radiosity deserves a short survey --- it is not the subject of this thesis, but it
+is the reference non-stochastic method. Introduced by Goral, Torrance, Greenberg
+and Watt \citep{Goral1984}, it solves the rendering equation for diffuse surfaces.
+Every surface of the scene is subdivided into small patches such that, if $A$ is
+the set of surfaces, there is a partition
+\begin{equation*}
+A = \bigcup_i A_i
+\qquad\text{with}\qquad
+\forall\, i \neq j:\; A_i \cap A_j = \emptyset .
+\end{equation*}
+For each mutually visible pair of patches the energy transfer is computed, and the
+rendering equation degenerates into a linear system. The cost is that only diffuse
+interactions are modelled: no mirror, no glass, no caustics.
+
+\section{Stochastic methods}
+\label{sec:stochastic}
+
+Statistical methods are needed because real scenes contain irregular BRDFs that
+belong neither to the specular nor to the purely diffuse category, and neither ray
+tracing nor radiosity handles them. Evaluating the corresponding integrals of the
+rendering equation exactly is computationally out of reach, which is why stochastic
+solutions such as \emph{stochastic ray tracing} were proposed
+\citep{Cook1984a,Szirmay-Kalos1999}.
+
+\section{The Monte Carlo method}
+\label{sec:monte-carlo}
+
+Simulating physical processes shares a common statistical foundation: photons are
+emitted at random according to a given probability function. That is the reason for
+using stochastic methods on the rendering equation. Applying Monte Carlo
+integration to the Fredholm form \eqref{eq:fredholm}, the value of the unknown at
+a point $\vect{x}_0$ is estimated as
+\begin{equation}
+\label{eq:mc_fredholm}
+y(\vect{x}_0) = f(\vect{x}_0) + \frac{1}{N} \sum_{i=1}^N
+\frac{K(\vect{x}_0,\vect{y}_i)\,y(\vect{y}_i)}{p_1(\vect{y}_i)},
+\end{equation}
+where $p_1(\vect{y})$ is the probability density function (PDF) over the domain from
+which the $N$ samples $\vect{y}_i$ are drawn. Expanding \cref{eq:mc_fredholm}
+recursively gives
+\begin{equation}
+\label{eq:mc_fredholm_expand}
+\begin{split}
+y(\vect{x}_0) = f(\vect{x}_0)
+&+ \frac{1}{N} \sum_{i=1}^N \frac{K(\vect{x}_0,\vect{y}_i)}{p_1(\vect{y}_i)}
+\Biggl[ f(\vect{y}_i) \\
+&+ \frac{1}{N_2} \sum_{j=1}^{N_2}
+\frac{K(\vect{y}_i,\vect{z}_j)}{p_2(\vect{z}_j \mid \vect{y}_i)}
+\bigl(f(\vect{z}_j) + \dots\bigr)\Biggr].
+\end{split}
+\end{equation}
+The expansion converges when the kernel satisfies
+\begin{equation}
+\label{eq:kernel-norm}
+\lVert K\rVert = \int_D \lvert K(\vect{x},\vect{y})\rvert\,\mathrm{d}\vect{y} < 1,
+\end{equation}
+which is exactly the case of the rendering equation, since its kernel is the
+product of a cosine and of a BRDF value bounded by energy conservation
+\eqref{eq:energy-constraint}.
+
+Monte Carlo is a statistical method that uses samples to describe physical
+phenomena or to evaluate mathematical functions. Global illumination algorithms use
+its integration rule to approximate the rendering equation, which would otherwise
+be too expensive; the same holds for any high-dimensional integral of a complex
+function \citep[p.~48]{Dutre2003}. The same machinery underlies neighbour methods
+such as photon mapping \citep{Jensen2001}.
+
+\subsection{Russian roulette}
+\label{sec:russian-roulette}
+
+To evaluate the estimator \eqref{eq:mc_fredholm_expand} a stopping criterion for
+the summation is required, because a result is wanted in finite time. Light,
+however, keeps bouncing forever, and some very long paths still contribute to the
+image. The criterion must therefore keep the paths short \emph{without} introducing
+bias in the final image. Two classical options exist in ray tracing:
+
+\begin{enumerate}[leftmargin=1.6em,itemsep=2pt]
+\item \textbf{Fixed depth.} Paths are cut after a fixed number of bounces. Some
+important paths are then truncated prematurely; typical lengths are four or five
+steps, an empirical value that depends strongly on the scene.
+\item \textbf{Adaptive threshold.} While a path is followed, the accumulated
+contribution is monitored; when it falls inside $[0,k]$ for a chosen threshold $k$,
+the path is stopped. More efficient than a fixed depth, but the image can still be
+disturbed, and the estimator is biased.
+\end{enumerate}
+
+What is wanted is a computationally manageable path length together with an
+exhaustive exploration of the paths --- which is what \emph{Russian roulette}
+provides. Consider the integral
+\begin{equation*}
+I = \int_0^1 f(x)\,\mathrm{d}x .
+\end{equation*}
+Monte Carlo integration averages the values $f(x_i)$ at points drawn randomly in
+$[0,1]$. Suppose $f$ is itself expensive --- another integral, for instance --- and
+the goal is to keep the number of evaluations low. Scale $f$ horizontally by a
+factor $P$ and vertically by $1/P$ (\Cref{fig:russian}):
+\begin{equation*}
+I_{\mathrm{RR}} = \int_0^P \frac{1}{P}\, f\!\left(\frac{x}{P}\right)\mathrm{d}x,
+\qquad P \le 1,
+\end{equation*}
+so that the expected value of the estimator is
+\begin{equation}
+\label{eq:rr-estimator}
+\langle I_{\mathrm{RR}} \rangle =
+\begin{cases}
+\dfrac{1}{P}\, f\!\left(\dfrac{x}{P}\right) & \text{if } x \le P,\\[6pt]
+0 & \text{if } x > P .
+\end{cases}
+\end{equation}
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-roulette}
+\caption{Russian roulette as an integral transformation. The function is
+compressed horizontally by $P$ and stretched by $1/P$, so the area --- the value of
+the integral --- is preserved while a fraction $1-P$ of the evaluations returns
+zero and costs nothing.}
+\label{fig:russian}
+\end{figure}
+
+If $f(x)$ is a recursive integral, as in the rendering equation, the probability of
+stopping the generation of paths is $\alpha = 1 - P$, the \emph{absorption
+probability}. A small $\alpha$ gives long, accurate recursions; a large $\alpha$
+stops the recursion early, on the ground that the path is not worth exploring, and
+the estimator has higher variance. In neither case is bias introduced. It is clear
+that variance grows as $P$ decreases, because a larger fraction of the paths
+contributes nothing. Paths may then be very long or very short, but the image is
+unbiased.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-stochastic-paths}
+\caption{Random paths generated from a point $\vect{x}$ by a plain ray tracer.
+Path $\beta$ is absorbed before reaching the source and contributes nothing; the
+paths $\alpha$ and $\gamma$ reach the source and are absorbed afterwards, so they
+must be counted.}
+\label{fig:stoc}
+\end{figure}
+
+\section{Path tracing}
+\label{sec:path-tracing-method}
+
+Path tracing is a rendering method similar in appearance to ray tracing, but its
+behaviour makes it a very different algorithm: it is a Monte Carlo method in which
+the rays are generated at random. Many earlier physically based methods --- see
+\citet[p.~68]{Lafortune1993} --- still introduce a systematic error into the
+image. Path tracing, also called \emph{stochastic ray tracing}, exists precisely to
+avoid that bias.
+
+From the invariance of radiance along straight paths \eqref{eq:invariance},
+radiance propagates in straight lines and keeps its value. The method starts from
+the flux expressed through radiance \eqref{eq:flusso:radiance} and from the
+rendering equation \eqref{eq:rendering}, written in the form
+\eqref{eq:flusso:radiance_potenziale}: the goal is to compute the flux $\flux$ for
+every pixel. Sampling $\vect{x}_0$ and $\vect{\omega}_{\vect{x}_0}$ from a PDF
+$p_0(\vect{x},\vect{\omega})$ over the hemisphere gives the estimator
+\begin{equation}
+\label{flusso:path}
+\langle \flux \rangle_{\mathrm{path}} =
+\frac{\importance_{\mathrm e}(\vect{x}_0,\vect{\omega}_{\vect{x}_0})\,
+      \absdot{\vect{\omega}_{\vect{x}_0}}{\vect{n}_{\vect{x}_0}}}
+     {p_0(\vect{x}_0,\vect{\omega}_{\vect{x}_0})}\,
+\bigl\langle \radiance(\vect{x}_0,\vect{\omega}_{\vect{x}_0})
+\bigr\rangle_{\mathrm{path}} .
+\end{equation}
+The vertex $\vect{x}_0$ is obtained by tracing a ray towards the nearest surface to
+the camera, $\vect{x}_0 = r(\vect{x}_{-1},\vect{\omega}_{\vect{x}_0})$. The PDF
+$p_0$ is used implicitly to sample $\vect{x}_0$ and is evaluated as
+\begin{equation}
+\label{eq:pdf-primary}
+p_0(\vect{x}_0,\vect{\omega}_{\vect{x}_0}) =
+\frac{p_{-1}(\vect{x}_{-1},\vect{\omega}_{\vect{x}_0})\,
+      \absdot{\vect{\omega}_{\vect{x}_0}}{\vect{n}_{\vect{x}_0}}}
+     {\lVert \vect{x}_{-1} - \vect{x}_0 \rVert^{2}} .
+\end{equation}
+The value $\radiance(\vect{x}_0,\vect{\omega}_{\vect{x}_0})$ is in turn evaluated with
+the rendering equation \eqref{eq:rendering}, and Russian roulette stops the
+recursion after a finite number of steps without introducing bias. Let $P_i$ be the
+probability of continuing at step $i$, and let the direction be sampled from
+$p_i(\vect{\omega})$ over $\OmegaH$; then
+\begin{equation}
+\label{eq:stimatore_path}
+\begin{split}
+\langle \flux \rangle_{\mathrm{path}} &=
+\frac{\importance_{\mathrm e}(\vect{x}_0,\vect{\omega}_{\vect{x}_0})\,
+      \absdot{\vect{\omega}_{\vect{x}_0}}{\vect{n}_{\vect{x}_0}}}
+     {p_0(\vect{x}_0,\vect{\omega}_{\vect{x}_0})} \\
+&\times \sum_{i=0}^{l} \Biggl[\,
+  \prod_{j=1}^{i}
+  \frac{\brdf(\vect{x}_{j-1},\vect{\omega}_{\vect{x}_j}\!\rightarrow\!
+             \vect{\omega}_{\vect{x}_{j-1}})\,
+        \absdot{\vect{\omega}_{\vect{x}_j}}{\vect{n}_{\vect{x}_{j-1}}}}
+       {P_j\,p_j(\vect{\omega}_{\vect{x}_j})}\Biggr]\,
+  \radiance_{\mathrm e}(\vect{x}_i,\vect{\omega}_{\vect{x}_i}) ,
+\end{split}
+\end{equation}
+where the random path is $\vect{x}_0,\dots,\vect{x}_l$ of length $l$.
+
+\section{Light tracing}
+\label{sec:light-tracing-method}
+
+Another stochastic approach starts from the flux expressed through the importance
+\eqref{eq:potential}, from the integral equation of the importance
+\eqref{eq:potenziale_integrale}, and from the measurement equation
+\eqref{eq:flusso:radiance_potenziale}:
+\begin{equation}
+\label{eq:measurement}
+P = \int_{\mathrm{sources}}
+\importance(\vect{x},\vect{\omega}_{\mathrm i})\,
+\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm i})\,
+\bigl(\vect{n}_{\vect{x}}\!\cdot\!\vect{\omega}_{\mathrm i}\bigr)\,
+\mathrm{d}A_{\vect{x}}\,\mathrm{d}\vect{\omega}_{\vect{x}} .
+\end{equation}
+As for path tracing, the flux through every pixel is wanted. Sampling
+$\vect{x}_0$ and $\vect{\omega}_{\vect{x}_0}$ from $p_0$ over the hemisphere gives the
+primary estimator
+\begin{equation}
+\label{eq:stimatore_light_primary}
+\langle \flux \rangle_{\mathrm{light}} =
+\frac{\radiance_{\mathrm e}(\vect{x}_0,\vect{\omega}_{\vect{x}_0})\,
+      \absdot{\vect{\omega}_{\vect{x}_0}}{\vect{n}_{\vect{x}_0}}}
+     {p_0(\vect{x}_0,\vect{\omega}_{\vect{x}_0})}\,
+\bigl\langle \importance(\vect{x}_0,\vect{\omega}_{\vect{x}_0})
+\bigr\rangle_{\mathrm{light}} .
+\end{equation}
+Once $\importance(\vect{x}_0,\vect{\omega}_{\vect{x}_0})$ is computed from
+\eqref{eq:potenziale_integrale} and Russian roulette is applied with probability
+$P_i$ at each step, the estimator becomes
+\begin{equation}
+\label{eq:stimatore_light}
+\begin{split}
+\langle \flux \rangle_{\mathrm{light}} &=
+\frac{\radiance_{\mathrm e}(\vect{x}_0,\vect{\omega}_{\vect{x}_0})\,
+      \absdot{\vect{\omega}_{\vect{x}_0}}{\vect{n}_{\vect{x}_0}}}
+     {p_0(\vect{x}_0,\vect{\omega}_{\vect{x}_0})} \\
+&\times \sum_{i=0}^{l} \Biggl[\,
+  \prod_{j=1}^{i}
+  \frac{\brdf(\vect{x}_{j-1},\vect{\omega}_{\vect{x}_j}\!\rightarrow\!
+             \vect{\omega}_{\vect{x}_{j-1}})\,
+        \absdot{\vect{\omega}_{\vect{x}_j}}{\vect{n}_{\vect{x}_{j-1}}}}
+       {P_j\,p_j(\vect{\omega}_{\vect{x}_j})}\Biggr]\,
+  \importance_{\mathrm e}(\vect{x}_i,\vect{\omega}_{\vect{x}_i}) ,
+\end{split}
+\end{equation}
+which is the mirror image of \eqref{eq:stimatore_path}: radiance and importance
+have exchanged roles.
+
+\section{Bidirectional path tracing}
+\label{sec:bdpt-method}
+
+Bidirectional path tracing was introduced by Lafortune and Willems
+\citep{Lafortune1993}. It is a multi-pass method that merges path tracing and
+light tracing, and can be read as a generalisation of path tracing. The idea is to
+consider both the point of view and the light sources --- ray tracing privileges
+the former, radiosity the latter --- and to focus the sampling effort on both ends
+of the path.
+
+Path tracing evaluates the exposure of a point that is visible to the photons
+emitted by a source; light tracing evaluates how many emitted photons reach the
+point of view. In both cases every vertex hit along the way can be connected to the
+other side with a shadow ray, and its contribution added to the flux of the pixel
+under examination. The novelty of the bidirectional method is to treat every point
+reached by the light path as a source in its own right, so that it contributes to
+the final image, with a smaller impact because of absorption.
+
+\subsection{Sampling the two sub-paths}
+Two steps generate the candidates:
+\begin{itemize}[leftmargin=1.4em,itemsep=3pt]
+\item a light path of length $N_l$ is built from a source,
+      $\vect{x}_0,\vect{x}_1,\dots,\vect{x}_{N_l}$, where $\vect{x}_{i+1}$ is the point
+      seen from $\vect{x}_i$ along $\vect{\omega}_{\vect{x}_i}$;
+\item an eye path of length $N_e-1$ is built from the camera through a pixel onto a
+      surface, $\vect{y}_0,\vect{y}_1,\dots,\vect{y}_{N_e-1}$, where
+      $\vect{y}_{j+1}$ is the point seen from $\vect{y}_j$ along
+      $\vect{\omega}_{\vect{y}_j}$.
+\end{itemize}
+The PDF for the light path, sampling $\vect{x}_0$ and $\vect{\omega}_{\vect{x}_0}$, is
+\begin{equation}
+\label{eq:pdf-light}
+\pdf(\vect{x},\vect{\omega}_{\vect{x}}) =
+\frac{\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\vect{x}})\,
+      \absdot{\vect{\omega}_{\vect{x}}}{\vect{n}_{\vect{x}}}}{L},
+\end{equation}
+with normalising factor
+\begin{equation*}
+L = \int_A \int_{\OmegaH(\vect{n}_{\vect{x}})}
+\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\vect{x}})\,
+\absdot{\vect{\omega}_{\vect{x}}}{\vect{n}_{\vect{x}}}
+\,\mathrm{d}\vect{\omega}_{\vect{x}}\,\mathrm{d}\mu_{\vect{x}},
+\end{equation*}
+where $\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\vect{x}})$ is the radiance
+self-emitted by $\vect{x}$. Symmetrically, the eye path is sampled with
+\begin{equation}
+\label{eq:pdf-eye}
+\pdf(\vect{y},\vect{\omega}_{\vect{y}}) =
+\frac{g(\vect{y},\vect{\omega}_{\vect{y}})\,
+      \absdot{\vect{\omega}_{\vect{y}}}{\vect{n}_{\vect{y}}}}{G},
+\qquad
+G = \int_A \int_{\OmegaH(\vect{n}_{\vect{y}})}
+g(\vect{y},\vect{\omega}_{\vect{y}})\,
+\absdot{\vect{\omega}_{\vect{y}}}{\vect{n}_{\vect{y}}}
+\,\mathrm{d}\vect{\omega}_{\vect{y}}\,\mathrm{d}\mu_{\vect{y}},
+\end{equation}
+where $g(\vect{y},\vect{\omega}_{\vect{y}})$ equals one if the point-direction pair
+contributes to the flux of the pixel and zero otherwise --- the importance of
+\Cref{sec:importance}.
+
+\subsection{Estimating the flux}
+\label{sec:flux-estimation}
+All the vertices of the two random walks are connected with shadow rays. The
+estimator of the flux is a weighted sum,
+\begin{equation}
+\label{eq:flusso_bd}
+\langle \flux \rangle = \sum_{i=0}^{N_l} \sum_{j=0}^{N_e}
+w_{ij}\,\langle C_{ij} \rangle ,
+\end{equation}
+where $\langle C_{ij} \rangle$ is the estimated flux with $i$ reflections on the
+light path and $j$ reflections on the eye path. Three cases occur.
+
+\begin{itemize}[leftmargin=1.4em,itemsep=6pt]
+\item \textbf{$i=0$, $j=0$.}
+$\langle C_{00} \rangle = G\,\radiance_{\mathrm e}(\vect{y}_0,\vect{\omega}_{\vect{y}_0})$:
+the flux coming from a source directly visible from the pixel, with no bounce.
+
+\item \textbf{$i=0$, $j>0$.}
+\begin{equation}
+\label{eq:bdpt-terms}
+\begin{split}
+\langle C_{0j} \rangle = L'\,G\,&
+\radiance_{\mathrm e}(\vect{x}_0,\vect{\omega}_{\vect{x}_0\rightarrow\vect{y}_{j-1}})\,
+\brdf\bigl(\vect{y}_{j-1},
+  \vect{\omega}_{\vect{x}_0\rightarrow\vect{y}_{j-1}},
+  \vect{\omega}_{\vect{y}_{j-1}}\bigr)\\
+&\times
+\frac{\absdot{\vect{\omega}_{\vect{x}_0\rightarrow\vect{y}_{j-1}}}{\vect{n}_{\vect{x}_0}}\,
+      \absdot{\vect{\omega}_{\vect{x}_0\rightarrow\vect{y}_{j-1}}}{\vect{n}_{\vect{y}_{j-1}}}}
+     {\lVert \vect{x}_0 - \vect{y}_{j-1} \rVert^{2}}\,
+V(\vect{x}_0,\vect{y}_{j-1}),
+\end{split}
+\end{equation}
+with $L' = L \big/ \int_{\OmegaH}\radiance_{\mathrm e}(\vect{x}_0,\vect{\omega})
+\absdot{\vect{\omega}}{\vect{n}_{\vect{x}_0}}\mathrm{d}\vect{\omega}$, where
+$\vect{\omega}_{\vect{x}\rightarrow\vect{y}}$ is the direction from $\vect{x}$ to
+$\vect{y}$ and $V$ is the visibility function \eqref{eq:visibility}. This term
+estimates the flux that leaves the source and reaches the point of view after
+$j$ bounces on the eye path.
+
+\item \textbf{$i>0$, $j>0$.}
+\begin{equation}
+\label{eq:bdpt-general}
+\begin{split}
+\langle C_{ij} \rangle = L'\,G\,&
+\brdf\bigl(\vect{x}_i,\vect{\omega}_{\vect{x}_{i-1}\rightarrow\vect{x}_i},
+            \vect{\omega}_{\vect{x}_i\rightarrow\vect{y}_{j-1}}\bigr)\,
+\brdf\bigl(\vect{y}_{j-1},\vect{\omega}_{\vect{x}_i\rightarrow\vect{y}_{j-1}},
+            \vect{\omega}_{\vect{y}_{j-1}\rightarrow\vect{y}_{j-2}}\bigr)\\
+&\times
+\frac{\absdot{\vect{\omega}_{\vect{x}_i\rightarrow\vect{y}_{j-1}}}{\vect{n}_{\vect{x}_i}}\,
+      \absdot{\vect{\omega}_{\vect{x}_i\rightarrow\vect{y}_{j-1}}}{\vect{n}_{\vect{y}_{j-1}}}}
+     {\lVert \vect{x}_i - \vect{y}_{j-1} \rVert^{2}}\,
+V(\vect{x}_i,\vect{y}_{j-1}),
+\end{split}
+\end{equation}
+which estimates the flux that reaches the eye from the source through $i$
+reflections on the light path and $j$ on the eye path.
+\end{itemize}
+
+The weights $w_{ij}$ of \eqref{eq:flusso_bd} may be chosen freely as long as
+\begin{equation*}
+\sum_{i=0}^{N} w_{i,\,N-i} = 1 \qquad (N = 0,1,\dots),
+\end{equation*}
+that is, the contributions estimated for paths of the same total length cannot sum
+to more than one. The simplest assignment,
+\begin{equation*}
+w_{ij} =
+\begin{cases}
+1 & \text{if } i = 0,\\
+0 & \text{otherwise},
+\end{cases}
+\end{equation*}
+collapses the method onto classical path tracing, which does not exploit the
+light-path samples at all. A much more complete assignment is
+\begin{equation}
+\label{eq:bdpt-weights}
+w_{ij} =
+\begin{cases}
+\prod_{k=0}^{j-2} W_k & \text{if } i = 0,\\[3pt]
+0 & \text{if } j = 0,\\[3pt]
+\bigl(\prod_{k=0}^{j-2} W_k\bigr)(1-W_j) & \text{otherwise},
+\end{cases}
+\end{equation}
+where the weights $W_j$, $j = 0,\dots,N_e-1$, still carry degrees of freedom. They
+are what the implementation of \Cref{chap:implementation} fixes through the number
+and depth of the virtual light points, and Veach's multiple importance sampling
+\citep{Veach1997} is the modern, principled way of choosing them.

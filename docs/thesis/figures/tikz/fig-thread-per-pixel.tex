@@ -1,0 +1,30 @@
+% One thread per pixel
+\begin{tikzpicture}[x=1cm,y=1cm]
+  % image grid
+  \begin{scope}
+    \draw[draw=ink!55, line width=0.8pt] (0,0) grid (6,4);
+    \draw[draw=ink!70, line width=1pt] (0,0) rectangle (6,4);
+    \node[note, anchor=south] at (3,4.05) {image plane};
+    % a few highlighted pixels
+    \fill[accent!18] (1,2) rectangle (2,3);
+    \fill[accent!18] (4,1) rectangle (5,2);
+    \fill[warm!18]  (2,0) rectangle (3,1);
+  \end{scope}
+  % worker threads
+  \begin{scope}[shift={(7.6,-0.2)}]
+    \foreach \j in {0,1,2,3} {
+      \draw[draw=ink!45, fill=ink!5, rounded corners=2pt, line width=0.6pt]
+        (0,\j*0.95) rectangle (2.5,\j*0.95+0.75);
+      \node[font=\sffamily\scriptsize, text=ink] at (1.25,\j*0.95+0.375)
+        {thread \the\numexpr\j+1};
+    }
+    \node[note, anchor=south] at (1.25,3.9) {worker threads};
+  \end{scope}
+  % arrows: pixel -> thread
+  \draw[eye ray, line width=0.9pt] (1.5,2.5) -- (0.45,3.6) -- (7.5,3.3);
+  \draw[eye ray, line width=0.9pt] (4.5,1.5) -- (5.9,2.4) -- (7.5,2.4);
+  \draw[light ray, line width=0.9pt] (2.5,0.5) -- (3.6,-0.55) -- (7.5,-0.05);
+  \node[note, align=center] at (3.1,-1.05)
+    {no shared state during the walk: the only coordination\\ is the accumulation of
+     the sample into the pixel};
+\end{tikzpicture}

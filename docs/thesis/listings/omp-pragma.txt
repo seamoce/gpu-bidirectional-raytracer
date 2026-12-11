@@ -1,0 +1,4 @@
+#pragma omp directive-name [clause[, clause] ...] new-line
+{
+    code block
+}

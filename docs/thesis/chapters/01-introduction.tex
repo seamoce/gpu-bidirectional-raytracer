@@ -1,0 +1,137 @@
+% ===========================================================================
+%  Chapter 1 — Introduction
+% ===========================================================================
+\chapter{Introduction}
+\label{chap:intro}
+
+Computer graphics is the discipline that synthesises and manipulates images
+produced by a computer so that they appear photorealistic, that is, as close as
+possible to what a camera or an eye would record. The generation of such an image
+is called \emph{rendering} (\Cref{fig:rendering-intro}): it produces a picture
+representing a \emph{scene} described by a mathematical model, and that
+description contains the position of the observer, the light sources, the objects
+(primitives) with their positions, and the material and physical characteristics
+of every object --- emissivity, colour, reflectance, transparency.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.66\textwidth]{figures/renders/intro-render.jpg}
+\caption{An image produced by a rendering process. Nothing here is painted: the
+colour of every sphere is an estimate of the light that reaches the virtual
+camera, and the phenomena that make it look real --- the coloured bounce from the
+walls onto the glossy surfaces, the soft contact shadows, the shallow depth of
+field that blurs the foreground --- are consequences of simulating transport
+rather than shading a surface in isolation.}
+\label{fig:rendering-intro}
+\end{figure}
+
+\section{Local and global illumination}
+
+Rendering simulates the transport of light. Two families of models are used:
+\emph{local} and \emph{global} illumination. Local illumination considers only the
+direct interaction between surfaces and light sources; global illumination also
+takes into account the rays that arrive from other surfaces (indirect
+illumination), which is what makes shadows, refractions and reflections appear.
+
+In a local model every primitive is treated in isolation, which is why the
+approach is popular in real-time applications: it is simple to implement and
+cheap to compute. The limitations, however, are intrinsic. Shading a scene
+correctly is impossible --- if an obstacle lies between a light source and an
+object, that object is hidden from the source and must be in shadow; and if an
+object has a reflective surface, the light it bounces onto its neighbours changes
+their appearance. Knowing only the brightness at a point gives no way of
+recreating these phenomena.
+
+The sequence of steps that turns a scene description into an image is called the
+\emph{graphics pipeline} (\Cref{fig:pipeline}): geometric transformations,
+lighting, the change of coordinates from scene space to view space, and finally
+rasterisation, the conversion of primitives into pixels.
+
+\begin{figure}[t]
+\centering
+\input{figures/tikz/fig-pipeline}
+\caption{The classical graphics pipeline. A global illumination renderer
+replaces the fixed lighting stage with a transport simulation, and usually
+replaces rasterisation with sampling: instead of asking ``which triangle covers
+this pixel?'' it asks ``how much light reaches this pixel?''}
+\label{fig:pipeline}
+\end{figure}
+
+Global illumination considers the light field of the whole scene rather than the
+answer for a single isolated object. Because illumination is computed both from
+the sources and from the other surfaces, phenomena such as shadows, reflections,
+refractions, colour bleeding and caustics become representable: one primitive can
+influence the rendering of another, directly or indirectly. The price is
+computational --- the number of interactions grows combinatorially with the number
+of surfaces, which is exactly the difficulty this thesis tries to manage.
+
+\section{The method and why a GPU}
+
+Among global illumination methods, \emph{bidirectional path tracing}
+combines the ideas of two of them, light tracing and path tracing, to build a
+photorealistic image out of both the energy leaving the sources and the
+visibility from the camera. This thesis presents an implementation of that method
+on a graphics card.
+
+The hardware argument for doing so is historical and technical at once. The
+growing demand for graphics applications led to dedicated hardware for rendering
+with local illumination, used in video games, CAD packages and most interactive
+graphics software. NVIDIA introduced the first consumer GPU in 1999, and the
+architecture was overwhelmingly aimed at 3D graphics. The GeForce~6 family of 2004
+added units dedicated to specific pipeline stages --- pixel operations, geometry,
+fragment composition --- together with programmable vertex and pixel shaders.
+Graphics hardware was becoming a central processing resource, but its internal
+components were so heterogeneous that keeping them all busy was difficult.
+
+The following generation brought \emph{many-core} designs: chips with a great
+number of heterogeneous compute units that can be pointed at different tasks as
+needed. From there the term GPU, \emph{Graphics Processing Unit}, became standard,
+and GPUs began to contest CPUs for general computation, finding employment in
+oil exploration, scientific image processing and quantitative finance. This field
+is called GPGPU, general-purpose computing on graphics processing units, and it
+exists because languages such as NVIDIA's CUDA and Khronos's OpenCL extended
+ordinary programming to the device --- giving rise to GPU computing.
+
+A renderer is an almost ideal GPGPU workload. Once the image is decomposed into
+pixels, and each pixel into samples, the work units are independent, regular, and
+dominated by the floating-point arithmetic that the device performs cheapest.
+Moreover, the produced image can be displayed directly from device memory, with no
+transfer back to the host.
+
+\section{Contributions}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+\item A self-contained derivation of the radiometric model --- solid angle, flux,
+irradiance, radiosity, radiance and its invariance along straight paths, BRDF and
+its properties, importance --- ending with the rendering equation identified as a
+Fredholm integral equation of the second kind (\Cref{chap:model}).
+\item A classification of solution methods by view dependence and by whether they
+are biased, with the Monte Carlo estimators of path tracing, light tracing and
+bidirectional path tracing written out in full (\Cref{chap:methods}).
+\item The algorithms themselves, in pseudocode, with the bidirectional variant
+built around \emph{virtual light points}: vertices deposited by light paths and
+reused as emitters by the camera paths (\Cref{chap:algorithms,chap:implementation}).
+\item Two implementations of one algorithm --- a CPU version parallelised with
+OpenMP and a GPU version in CUDA feeding an OpenGL display buffer --- with the
+architectural reasons for the choice (\Cref{chap:implementation}).
+\item Four families of measurements: perceived quality against path tracing,
+sensitivity to the number and depth of VLPs, a wall-clock comparison against a
+commercial renderer, and scaling across three GPU architectures
+(\Cref{chap:results}).
+\end{itemize}
+
+\section{Structure of the thesis}
+
+\begin{itemize}[leftmargin=1.4em,itemsep=2pt]
+\item \Cref{chap:model} presents the mathematical model underlying global
+illumination and the necessary preliminary concepts.
+\item \Cref{chap:methods} illustrates the methods for solving the global
+illumination problem.
+\item \Cref{chap:algorithms} describes the algorithms attached to the chosen
+solution method.
+\item \Cref{chap:implementation} analyses the reasons for the GPU implementation
+and describes it in detail, closing with the 2025 rewrite of the code base.
+\item \Cref{chap:results} reports and discusses the measurements.
+\item \Cref{chap:conclusions} draws the conclusions and the future work.
+\item \Cref{app:reproduction} explains how to build and run the renderer today.
+\end{itemize}

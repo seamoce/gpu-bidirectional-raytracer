@@ -1,0 +1,85 @@
+% --- Abstract (English) and Riassunto (Italian) -----------------------------
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+\markboth{Abstract}{Abstract}
+
+Photorealistic image synthesis reduces to solving one integral equation, and
+that equation is expensive. This thesis studies \emph{bidirectional path
+tracing}, the Monte Carlo method that merges the gathering strategy of path
+tracing with the shooting strategy of light tracing, and implements it on
+consumer graphics hardware of its time.
+
+The work is organised in four parts. First, the radiometric model behind light
+transport is derived --- solid angle, irradiance, radiance and its invariance
+along straight paths, the bidirectional reflectance distribution function, the
+importance field, and the rendering equation of Kajiya, which is shown to be a
+Fredholm integral equation of the second kind. Second, the solution methods are
+classified and compared: ray casting, Whitted's recursive ray tracing and
+radiosity as incomplete solutions, and the stochastic estimators --- path
+tracing, light tracing and their bidirectional combination --- built on Monte
+Carlo integration and Russian-roulette path termination, which are unbiased.
+Third, an algorithm is designed around the idea of \emph{virtual light points}
+(VLPs): points deposited by a light path that are afterwards treated as
+emitters, so that a camera path can gather from them with ordinary shadow rays.
+Fourth, the algorithm is implemented twice, once on the CPU with OpenMP and once
+on the GPU with CUDA, rendered interactively through an OpenGL buffer shared
+with the device, and measured.
+
+Four families of experiments are reported. Perceptual comparison against path
+tracing on a Cornell box with diffuse, mirror and glass spheres; a sensitivity
+study on the number and the depth of the VLPs; a wall-clock comparison against a
+commercial renderer (3D Studio Max with V-Ray) in which the bidirectional
+implementation delivers a usable image after ten seconds while the reference
+engine still shows uncomputed pixels after three minutes; and a scaling study
+over three GPU architectures, where the peak iteration count in three minutes
+goes from 43 to 11{,}432 depending on scene and hardware. On a fifteen-minute
+reference, the peak signal-to-noise ratio of the render grows monotonically from
+42\,dB at ten seconds to 77\,dB at ten minutes.
+
+\begin{keyeq}[The rendering equation, in the notation used throughout this thesis]
+\[
+\displaystyle
+\radiance(\vect{x},\vect{\omega}_{\mathrm o}) =
+\radiance_{\mathrm e}(\vect{x},\vect{\omega}_{\mathrm o}) +
+\int_{\OmegaH(\vect{n})}
+\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})\,
+\radiance(\vect{x},\vect{\omega}_{\mathrm i})\,
+\absdot{\vect{\omega}_{\mathrm i}}{\vect{n}}\,
+\mathrm{d}\vect{\omega}_{\mathrm i}
+\]
+\end{keyeq}
+
+\medskip
+\noindent\footnotesize
+\textbf{Keywords.} global illumination, rendering equation, Monte Carlo
+integration, bidirectional path tracing, virtual light points, CUDA, OpenMP,
+GPU architectures.
+
+\vspace{1.2cm}
+
+\begin{otherlanguage*}{italian}
+\section*{Riassunto}
+\addcontentsline{toc}{chapter}{Riassunto}
+
+La sintesi di immagini fotorealistiche si riduce alla risoluzione di un'unica
+equazione integrale, e tale equazione è costosa da risolvere. Questo lavoro di tesi studia il
+\emph{bidirectional path tracing}, il metodo Monte Carlo che unisce la strategia
+di raccolta del path tracing con la strategia di lancio del light tracing, e ne
+propone un'implementazione sull'hardware grafico consumer dell'epoca.
+
+Il modello radiometrico viene derivato (angolo solido, irradianza, radianza e sua
+invarianza lungo percorsi rettilinei, BRDF, campo di importanza) fino
+all'equazione di rendering di Kajiya, mostrata come equazione integrale di
+Fredholm di secondo tipo. I metodi di risoluzione vengono classificati e
+confrontati: ray casting, ray tracing ricorsivo di Whitted e radiosity come
+soluzioni incomplete; path tracing, light tracing e la loro combinazione
+bidirezionale come stimatori non affetti da errore sistematico. L'algoritmo è
+progettato attorno ai \emph{virtual light point} (VLP), punti depositati da un
+percorso luminoso e trattati in seguito come sorgenti, raccolti dai percorsi
+della camera tramite ordinari raggi d'ombra. Vengono infine presentate due
+implementazioni, su CPU con OpenMP e su GPU con CUDA con output OpenGL
+condiviso, e quattro famiglie di misure: confronto percettivo con il path
+tracing, analisi di sensibilità su numero e profondità dei VLP, confronto a
+tempo reale contro un renderer commerciale (3D Studio Max con V-Ray) e studio di
+scalabilità su tre architetture GPU.
+\end{otherlanguage*}

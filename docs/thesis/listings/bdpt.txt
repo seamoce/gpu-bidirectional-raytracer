@@ -1,0 +1,15 @@
+for each light
+    // build the light path, depositing virtual light points
+    SampleLightPath(lpath)
+end for
+
+for each pixel (x, y)
+    // build the eye path through this pixel
+    SampleEyePath(epath)
+
+    // connect the two sub-paths with shadow rays
+    ConnectBidirectionalPath(lpath, epath)
+
+    // accumulate the estimate of the flux
+    RadianceEstimate()
+end for

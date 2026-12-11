@@ -1,0 +1,6 @@
+__global__ void KernelFunc();
+
+dim3 DimGrid(2, 2);         // 4 blocks
+dim3 DimBlock(4, 2, 2);     // 16 threads per block
+
+KernelFunc<<< DimGrid, DimBlock >>> ();

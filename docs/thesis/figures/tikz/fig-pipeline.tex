@@ -1,0 +1,36 @@
+% Graphics pipeline
+\begin{tikzpicture}[
+  node distance=4mm,
+  stage/.style={draw=ink!55, fill=white, rounded corners=2pt, line width=0.6pt,
+                minimum width=1.9cm, minimum height=0.95cm, align=center,
+                font=\sffamily\scriptsize},
+  io/.style     ={draw=accent!70, fill=accent!10, rounded corners=2pt,
+                  minimum width=1.9cm, minimum height=0.95cm, align=center,
+                  font=\sffamily\scriptsize\bfseries, text=ink},
+  alt/.style    ={draw=warm!80, fill=warm!12, rounded corners=2pt, dashed,
+                  minimum width=1.9cm, minimum height=0.85cm, align=center,
+                  font=\sffamily\scriptsize, text=ink},
+  arr/.style    ={->, draw=ink!60, line width=0.7pt},
+]
+\node[io]                        (scene) {Scene\\description};
+\node[stage, right=of scene]     (xform) {Geometric\\transformations};
+\node[stage, right=of xform]     (light) {Lighting};
+\node[stage, right=of light]     (view)  {Scene to\\view space};
+\node[stage, right=of view]      (rast)  {Rasterisation};
+\node[io,  right=of rast]        (fb)    {Image\\output};
+
+\draw[arr] (scene) -- (xform);
+\draw[arr] (xform) -- (light);
+\draw[arr] (light) -- (view);
+\draw[arr] (view)  -- (rast);
+\draw[arr] (rast)  -- (fb);
+
+\node[alt, below=6mm of light]  (gi) {Global illumination:\\transport simulation};
+\node[alt, below=6mm of rast]   (sam){Sampling:\\pixels to rays};
+\draw[arr, dashed, draw=warm!80] (light.south) -- (gi.north);
+\draw[arr, dashed, draw=warm!80] (gi) -- (sam);
+\draw[arr, dashed, draw=warm!80] (sam.south) |- (fb.south);
+
+\node[note, anchor=south west] at ([yshift=1.5mm]xform.north west) {application stage};
+\node[note, anchor=south east] at ([yshift=1.5mm]view.north east) {hardware stage};
+\end{tikzpicture}

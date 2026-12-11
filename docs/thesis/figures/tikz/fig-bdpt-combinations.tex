@@ -1,0 +1,45 @@
+% Bidirectional path tracing: three ways of building a path of length 3
+\newcommand{\bdcity}{%
+  \draw[wall, line width=0.6pt] (-1.55,-1.05) rectangle (1.55,1.15);
+  \draw[diffuser, line width=2pt] (-0.42,1.13) -- (0.42,1.13);
+  \fill[ink!10, draw=ink!55, line width=0.6pt] (0.15,-0.25) circle (0.42);
+  \begin{scope}[shift={(-2.25,-0.75)}] \eyeglyph[scale=1.0] \end{scope}%
+  \coordinate (EYE) at (-2.15,-0.75);
+  \coordinate (SRC) at (0,1.13);
+}
+\begin{tikzpicture}[x=0.95cm,y=0.95cm]
+  % ---- l=2, e=0 -----------------------------------------------------------
+  \begin{scope}[shift={(0,0)}]
+    \bdcity
+    \draw[light ray, line width=0.95pt] (SRC) -- (-0.9,0.55) -- (0.15,0.17);
+    \draw[eye ray, line width=0.95pt] (EYE) -- (0.15,-0.67);
+    \draw[shadow ray] (0.15,0.17) -- (0.15,-0.67);
+    \fill[light point] (-0.9,0.55) circle (2pt);
+    \fill[vlp] (0.15,0.17) circle (2.2pt);
+    \fill[hit point] (0.15,-0.67) circle (1.8pt);
+    \node[note, align=center, anchor=north] at (0,-1.15)
+      {light path $l=2$, eye path $e=0$};
+  \end{scope}
+  % ---- l=1, e=1 -----------------------------------------------------------
+  \begin{scope}[shift={(5.3,0)}]
+    \bdcity
+    \draw[light ray, line width=0.95pt] (SRC) -- (-0.65,0.42);
+    \draw[eye ray, line width=0.95pt] (EYE) -- (0.62,0.3) -- (0.15,-0.67);
+    \draw[shadow ray] (-0.65,0.42) -- (0.62,0.3);
+    \fill[vlp] (-0.65,0.42) circle (2.2pt);
+    \fill[hit point] (0.62,0.3) circle (1.8pt);
+    \fill[hit point] (0.15,-0.67) circle (1.8pt);
+    \node[note, align=center, anchor=north] at (0,-1.15)
+      {light path $l=1$, eye path $e=1$};
+  \end{scope}
+  % ---- l=0, e=2 -----------------------------------------------------------
+  \begin{scope}[shift={(10.6,0)}]
+    \bdcity
+    \draw[eye ray, line width=0.95pt] (EYE) -- (-0.72,0.5) -- (0.15,-0.67);
+    \draw[shadow ray] (SRC) -- (-0.72,0.5);
+    \fill[hit point] (-0.72,0.5) circle (1.8pt);
+    \fill[hit point] (0.15,-0.67) circle (1.8pt);
+    \node[note, align=center, anchor=north] at (0,-1.15)
+      {light path $l=0$, eye path $e=2$};
+  \end{scope}
+\end{tikzpicture}

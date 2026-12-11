@@ -1,0 +1,53 @@
+% Streaming multiprocessor block diagram
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \draw[draw=ink!55, fill=ink!4, line width=0.8pt, rounded corners=3pt]
+    (-0.25,-0.3) rectangle (12.6,4.6);
+  \node[font=\sffamily\scriptsize\bfseries, text=ink, anchor=south west] at (-0.15,4.7)
+    {streaming multiprocessor};
+
+  % --- dispatch ------------------------------------------------------------
+  \draw[draw=warm!85, fill=warm!16, line width=0.7pt, rounded corners=2pt]
+    (0,3.25) rectangle (5.2,4.35);
+  \node[font=\sffamily\scriptsize, text=ink, align=center] at (2.6,3.95)
+    {instruction fetch \& dispatch\\ \vtag{issues one warp of 32 threads}};
+
+  % --- cores ---------------------------------------------------------------
+  \foreach \i in {0,...,7} {
+    \draw[draw=accent!70, fill=accent!8, line width=0.6pt, rounded corners=1.5pt]
+      (\i*0.68,1.5) rectangle ++(0.58,1.6);
+    \node[font=\sffamily\tiny, text=ink!75, align=center] at (\i*0.68+0.29,2.55)
+      {$\ast$};
+    \node[font=\sffamily\tiny, text=accent!80!black, align=center] at (\i*0.68+0.29,1.95)
+      {ALU\\FPU};
+  }
+  \node[note, anchor=north west] at (0,1.4)
+    {32 CUDA cores \vtag{4 per quadrant, FMA each}};
+
+  % --- load/store ----------------------------------------------------------
+  \draw[draw=ink!50, fill=ink!7, line width=0.7pt, rounded corners=2pt]
+    (5.85,1.5) rectangle (8.3,3.1);
+  \node[font=\sffamily\scriptsize, text=ink, align=center] at (7.075,2.55)
+    {16 load/store\\ units};
+  \node[note, align=center] at (7.075,1.9) {DRAM access};
+
+  % --- SFU -----------------------------------------------------------------
+  \draw[draw=warm!85, fill=warm!12, line width=0.7pt, rounded corners=2pt]
+    (8.7,1.5) rectangle (12.3,3.1);
+  \node[font=\sffamily\scriptsize, text=ink, align=center] at (10.5,2.6)
+    {4 special function units};
+  \node[note, align=center] at (10.5,1.95)
+    {sin, cos, recip, sqrt\\ \vtag{decoupled from dispatch}};
+
+  % --- caches --------------------------------------------------------------
+  \draw[draw=accent!70, fill=accent!6, line width=0.7pt, rounded corners=2pt]
+    (0,0.15) rectangle (5.2,0.95);
+  \node[font=\sffamily\scriptsize, text=ink, align=center] at (2.6,0.55)
+    {register file \& shared memory};
+
+  \draw[draw=ink!45, fill=white, line width=0.7pt, rounded corners=2pt]
+    (5.85,0.15) rectangle (12.3,0.95);
+  \node[font=\sffamily\scriptsize, text=ink, align=center] at (9.075,0.55)
+    {L1 cache / texture cache};
+
+  \draw[->, draw=ink!55, line width=0.8pt] (5.4,3.8) -- (5.65,3.8) -- (5.65,3.15);
+\end{tikzpicture}

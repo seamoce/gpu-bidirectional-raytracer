@@ -1,0 +1,27 @@
+% Computing the contribution of each VLP
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \fill[ink!5] (-3.4,-1.6) rectangle (2.4,1.9);
+  \draw[wall] (-3.4,1.9) -- (2.4,1.9);
+  \draw[wall] (-3.4,-1.6) -- (2.4,-1.6);
+  \draw[diffuser, line width=2.6pt] (-1.1,1.88) -- (0.1,1.88);
+  \node[note, anchor=south] at (-0.5,1.9) {emitter};
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (-0.35,-1.6) circle (0.85);
+  \fill[ink!12, draw=ink!60, line width=0.7pt] (1.55,0.35) circle (0.5);
+  % shading point on the big sphere
+  \coordinate (P) at (-0.95,-0.85);
+  \fill[eye point] (P) circle (2.6pt) node[below left=1pt and 1pt] {$\vect{p}$};
+  \draw[normal vec] (P) -- ++(150:0.95) node[above, note] {$\vect{n}$};
+  % the virtual lights
+  \fill[vlp] (1.55,0.7) circle (2.6pt) node[above right=1pt, note] {VLP$_1$};
+  \fill[vlp] (-2.5,1.1) circle (2.6pt) node[above left=1pt, note] {VLP$_2$};
+  \fill[vlp] (1.9,-1.15) circle (2.6pt) node[below right=1pt, note] {VLP$_3$};
+  % shadow rays towards the VLPs and the real light
+  \draw[shadow ray] (P) -- (1.55,0.7);
+  \draw[shadow ray] (P) -- (-2.5,1.1);
+  \draw[shadow ray, draw=warm!80!ink!60] (P) -- (1.9,-1.15);
+  \draw[light ray, line width=0.9pt] (-0.5,1.88) -- (P)
+       node[pos=0.35, above=2pt, note] {direct light};
+  \node[note, align=left, anchor=north west] at (-3.35,-2.15)
+    {one shadow ray per virtual light: if it is unoccluded,\\
+     the VLP contributes as an emitter of power $\Phi_{\mathrm{VLP}}$};
+\end{tikzpicture}

@@ -1,0 +1,26 @@
+% Reflection and refraction at a dielectric interface
+\begin{tikzpicture}[x=1.05cm,y=1.05cm]
+  \fill[accent!5] (-3,0) rectangle (3,2.2);
+  \fill[warm!6] (-3,-2.2) rectangle (3,0);
+  \draw[draw=ink!60, line width=0.9pt] (-3,0) -- (3,0);
+  \node[note, anchor=north west] at (-2.9,2.1) {medium $\eta_1$};
+  \node[note, anchor=north west] at (-2.9,-0.55) {medium $\eta_2$};
+  \coordinate (O) at (0,0);
+  \draw[normal vec, dashed] (O) -- (0,2.0);
+  \draw[normal vec, dashed] (O) -- (0,-2.0);
+  \draw[light ray, line width=1.1pt] (-2.3,1.95) -- (O)
+       node[pos=0.3, above=2pt, note] {incident};
+  \draw[eye ray, line width=1.1pt] (O) -- (2.3,1.95)
+       node[pos=0.55, above=2pt, note] {reflected $\vect{\theta}_{\mathrm r}$};
+  \draw[light ray, line width=1.1pt] (O) -- (1.15,-2.05)
+       node[pos=0.85, right=2pt, note] {refracted $\vect{\theta}_{\mathrm t}$};
+  \fill[vertex] (O) circle (1.6pt);
+  \draw[construction] ($(O)+(90:0.85)$) arc (90:132:0.85);
+  \node at ($(O)+(111:1.12)$) {$\theta_1$};
+  \draw[construction] ($(O)+(90:1.25)$) arc (90:40:1.25);
+  \node at ($(O)+(65:1.5)$) {$\theta_{\mathrm r}$};
+  \draw[construction] ($(O)+(-90:0.8)$) arc (-90:-63:0.8);
+  \node at ($(O)+(-77:1.05)$) {$\theta_2$};
+  \node[boxlabel, align=center, anchor=south west] at (-2.95,-2.05)
+    {$\eta_1\sin\theta_1=\eta_2\sin\theta_2$};
+\end{tikzpicture}

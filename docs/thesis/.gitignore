@@ -1,0 +1,13 @@
+# LaTeX build artefacts
+build/
+*.aux
+*.bbl
+*.blg
+*.lof
+*.lot
+*.lol
+*.toc
+*.out
+*.synctex.gz
+*.run.xml
+*-blx.bib

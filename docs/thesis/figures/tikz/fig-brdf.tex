@@ -1,0 +1,22 @@
+% BRDF geometry at a point
+\begin{tikzpicture}[x=1cm,y=1cm]
+  \fill[ink!6] (-2.6,-0.15) rectangle (2.6,-0.85);
+  \draw[wall] (-2.6,-0.15) -- (2.6,-0.15);
+  \coordinate (X) at (0,-0.15);
+  \draw[dashed, draw=ink!40, line width=0.6pt] (-2.4,-0.15)
+        arc (180:0:2.4cm and 2.35cm);
+  \draw[normal vec] (X) -- ++(0,2.5) node[above, note] {$\vect{n}_{\vect{x}}$};
+  \draw[light ray, line width=1pt] (-1.85,2.02) -- (X)
+       node[pos=0.35, above left, note] {$\vect{\omega}_{\mathrm i}$};
+  \draw[eye ray, line width=1pt] (X) -- (1.72,1.95)
+       node[pos=0.55, above right, note] {$\vect{\omega}_{\mathrm o}$};
+  \fill[vertex] (X) circle (1.7pt) node[below=2pt, note] {$\vect{x}$};
+  \draw[construction] ($(X)+(0:0.85)$) arc (0:48:0.85);
+  \node at ($(X)+(26:1.05)$) {$\theta_{\mathrm o}$};
+  \draw[construction] ($(X)+(90:0.8)$) arc (90:142:0.8);
+  \node at ($(X)+(116:1.0)$) {$\theta_{\mathrm i}$};
+  \node[boxlabel, align=center] at (0.05,-1.45)
+    {$\brdf(\vect{x},\vect{\omega}_{\mathrm i}\!\rightarrow\!\vect{\omega}_{\mathrm o})
+      \;\bigl[\mathrm{sr}^{-1}\bigr]$};
+  \node[note, align=center] at (2.35,2.45) {$\OmegaH(\vect{n}_{\vect{x}})$};
+\end{tikzpicture}
