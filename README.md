@@ -4,7 +4,11 @@ A bidirectional path tracer written in C with three interchangeable backends: **
 and a **CPU** reference renderer. All three run the same light transport code. With the same seed,
 images should be close, but GPU and CPU floating-point results need not be identical.
 
-![Sample Render](https://raw.githubusercontent.com/sim186/gpu_bidirectional_raytracer/master/assets/images/path.png)
+[Build and run](#building) · [Explore scenes](#interactive-metal-viewer) · [Read the thesis](docs/thesis/thesis.pdf)
+
+![Two renders: glass and chrome under cyan and magenta light on the left; a warm porcelain still life on the right](assets/images/readme-scene-showcase.webp)
+
+*Left: [Neon Nocturne](docs/thesis/figures/renders/neon-nocturne.png). Right: [Porcelain Orbit](docs/thesis/figures/renders/porcelain-orbit.png). Both rendered with Metal at 1280 × 720 and 4,096 samples per pixel.*
 
 > **The theory is documented.** This repository started as my 2013 master's thesis at the
 > University of Naples "Federico II". The English edition --- translated, re-typeset in LaTeX,
@@ -17,9 +21,9 @@ images should be close, but GPU and CPU floating-point results need not be ident
 - **Bidirectional path tracing**: light paths deposit virtual point lights; camera paths gather them together with direct light from the area lights
 - **One integrator, three backends**: `src/kernel/` compiles unchanged as C, C++, Metal Shading Language and CUDA
 - **Materials**: diffuse, mirror, glass (Fresnel), spherical area lights
-- **Interactive Metal app** with native menus, live render settings, a statistics HUD, and PNG export; all backends also render headlessly
+- **Interactive Metal app** with an Explore mode, live render settings, a statistics HUD, and PNG export; all backends also render headlessly
 - **Unit tested**: no GPU needed (`make test`)
-- **Scene files**: `.scn` text format, 24 sample scenes
+- **Scene files**: `.scn` text format, 26 sample scenes
 
 ## Project Structure
 
@@ -165,8 +169,8 @@ The `assets/scenes/` directory contains various pre-configured scenes:
 - `cornell_mirror.scn`: Cornell box with mirror sphere
 - `cornell_glass.scn`: Cornell box with glass sphere
 - `caustic.scn`: Scene demonstrating caustic effects
-- `porcelain_orbit.scn`: Warm studio still life in ivory, glass, and terracotta
-- `neon_nocturne.scn`: A dark sculptural arrangement under cyan and magenta light
+- [`porcelain_orbit.scn`](assets/scenes/porcelain_orbit.scn): Warm studio still life in ivory, glass, and terracotta
+- [`neon_nocturne.scn`](assets/scenes/neon_nocturne.scn): A dark sculptural arrangement under cyan and magenta light
 - `simple.scn`: Simple test scene
 - And many more...
 
@@ -212,7 +216,11 @@ shadows, or caustic. A whole-image score can hide a small but important lighting
 
 The thesis also includes a **before/after Metal benchmark** at fixed samples per pixel. See
 [Appendix A of the thesis](docs/thesis/thesis.pdf) for the `tests/tools/benchmark_revisions.py` command,
-[the raw measurements](docs/thesis/benchmarks/metal-revisions.csv), and Chapter 6 for the render pairs.
+[the raw measurements](docs/thesis/benchmarks/metal-revisions.csv), and Chapter 6 for the full comparison.
+
+![Cornell Box before and after the Metal light-pass update; the floor and back wall pick up more colour after the update](assets/images/readme-cornell-before-after.webp)
+
+*Cornell Box, 512 samples per pixel on the same Apple M4. Left: before the light-pass update. Right: after, with more colour bleeding from the side walls.*
 
 ## Output
 
