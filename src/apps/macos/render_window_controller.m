@@ -621,7 +621,7 @@ static ViewerHUD* MakeControlsHUD(void)
 
 - (void)showProjectInfo:(id)sender
 {
-	NSURL* project = [NSURL URLWithString:@"https://github.com/sim186/gpu_bidirectional_raytracer"];
+	NSURL* project = [NSURL URLWithString:@"https://github.com/seamoce/gpu-bidirectional-raytracer"];
 	NSAlert* info = [NSAlert new];
 	info.alertStyle = NSAlertStyleInformational;
 	info.messageText = @"About BDPT";
