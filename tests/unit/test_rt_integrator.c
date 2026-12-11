@@ -57,6 +57,42 @@ TEST(light_path_deposits_virtual_light_on_enclosing_diffuse_surface)
 	}
 }
 
+TEST(light_pass_keeps_virtual_lights_of_every_emitter)
+{
+	/* Regression: the legacy CUDA light pass wrote every light's VPLs to the same slots, so
+	 * only the last light survived. Each light sits in its own diffuse shell; the shared
+	 * VPL buffer must hold points on both shells, one slot per path. */
+	RtSphere spheres[] = {
+	    sphere(10.f, rt_vec3(-100.f, 0.f, 0.f), rt_vec3_zero(), rt_vec3_splat(0.5f), RT_MATERIAL_DIFFUSE),
+	    sphere(10.f, rt_vec3(100.f, 0.f, 0.f), rt_vec3_zero(), rt_vec3_splat(0.5f), RT_MATERIAL_DIFFUSE),
+	    sphere(1.f, rt_vec3(-100.f, 0.f, 0.f), rt_vec3_splat(4.f), rt_vec3_zero(), RT_MATERIAL_DIFFUSE),
+	    sphere(1.f, rt_vec3(100.f, 0.f, 0.f), rt_vec3_splat(4.f), rt_vec3_zero(), RT_MATERIAL_DIFFUSE),
+	};
+	rt_uint emitters[] = {2, 3};
+	enum
+	{
+		VPL_COUNT = 16
+	};
+	RtRenderSettings settings = settings_for(4, 2, VPL_COUNT);
+	RtVirtualLight vpls[VPL_COUNT];
+	for (rt_uint i = 0; i < VPL_COUNT; ++i)
+	{
+		RtRng rng = rt_light_path_rng(settings, i);
+		vpls[i] = rt_trace_light_path(spheres, emitters, settings, i, &rng);
+	}
+
+	int on_left = 0, on_right = 0;
+	for (rt_uint i = 0; i < VPL_COUNT; ++i)
+	{
+		RtVec3 centre = spheres[emitters[i % 2u]].position;
+		EXPECT_NEAR(10.f, rt_vec3_length(rt_vec3_sub(vpls[i].position, centre)), 1e-2);
+		on_left += vpls[i].position.x < 0.f;
+		on_right += vpls[i].position.x > 0.f;
+	}
+	EXPECT_TRUE(on_left == VPL_COUNT / 2);
+	EXPECT_TRUE(on_right == VPL_COUNT / 2);
+}
+
 TEST(area_light_estimate_matches_analytic_irradiance)
 {
 	/* Irradiance from a sphere of radius r at height h above a facing point: pi * L * (r/h)^2. */
@@ -129,6 +165,7 @@ TEST(camera_path_sees_emitter_through_mirror)
 const TestSuite rt_integrator_suite = TEST_SUITE("rt_integrator",
                                                  TEST_CASE(light_path_without_emitters_yields_no_virtual_light),
                                                  TEST_CASE(light_path_deposits_virtual_light_on_enclosing_diffuse_surface),
+                                                 TEST_CASE(light_pass_keeps_virtual_lights_of_every_emitter),
                                                  TEST_CASE(area_light_estimate_matches_analytic_irradiance),
                                                  TEST_CASE(area_light_is_blocked_by_occluder_and_ignored_below_horizon),
                                                  TEST_CASE(virtual_light_contribution_uses_both_cosines),
