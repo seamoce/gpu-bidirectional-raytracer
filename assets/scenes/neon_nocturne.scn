@@ -1,0 +1,20 @@
+# Neon Nocturne — colored rim lighting around a dark, sculptural cluster.
+# Camera composed for a 16:9 frame.
+camera -9 45 116   0 24 0
+size 12
+# Deep blue floor and backdrop
+sphere 10000  0 -10000 0      0 0 0        0.21 0.27 0.42  0
+sphere 10000  0 48 -10075     0 0 0        0.19 0.20 0.34  0
+# Hidden cyan key, hot pink rim, and overhead fill
+sphere 15  -96 58 43          0.8 12 16    0 0 0  3
+sphere 19  114 53 31         17 1.1 8     0 0 0  3
+sphere 16    7 110 20         3.2 4.2 7.5  0 0 0  3
+# Sculptural cluster, with staggered depths for parallax
+sphere 25    3 25 -15         0 0 0        0.62 0.58 0.73  0
+sphere 17  -29 17  9          0 0 0        0.90 0.97 1.00  1
+sphere 19   29 19  9          0 0 0        0.96 0.93 0.99  2
+sphere 8    -4  8  31         0 0 0        0.74 0.42 0.75  0
+sphere 5   -46  5  26         0 0 0        0.38 0.76 0.85  0
+sphere 3.2  50  3.2 6         0 0 0        0.79 0.83 0.91  1
+# Accent visible in the composition
+sphere 3.6 -30 47 -21         1.4 4.5 5.5  0 0 0  3

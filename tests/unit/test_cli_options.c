@@ -10,12 +10,13 @@ TEST(cli_defaults_and_flags)
 	char error[128] = "";
 	cli_options_set_defaults(&o);
 	char* argv[] = {"prog", "--width", "320", "--height", "200", "--spp", "8", "--seed", "7",
-	                "--out", "x.ppm", "--headless", "scene.scn"};
-	EXPECT_EQ_INT(0, cli_options_parse(13, argv, &o, error, sizeof(error)));
+	                "--light-depth", "4", "--out", "x.ppm", "--headless", "scene.scn"};
+	EXPECT_EQ_INT(0, cli_options_parse((int)(sizeof(argv) / sizeof(argv[0])), argv, &o, error, sizeof(error)));
 	EXPECT_EQ_INT(320, o.render.width);
 	EXPECT_EQ_INT(200, o.render.height);
 	EXPECT_EQ_INT(8, o.samples);
 	EXPECT_EQ_INT(7, o.render.seed);
+	EXPECT_EQ_INT(4, o.render.max_light_depth);
 	EXPECT_TRUE(o.headless);
 	EXPECT_TRUE(strcmp(o.output_path, "x.ppm") == 0);
 	EXPECT_TRUE(strcmp(o.scene_path, "scene.scn") == 0);

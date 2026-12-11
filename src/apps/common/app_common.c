@@ -50,7 +50,7 @@ void app_report_progress(uint32_t frames_done, uint32_t frames_total)
 
 void app_report_throughput(uint32_t width, uint32_t height, uint32_t samples, double seconds)
 {
-	fprintf(stderr, "rendered %ux%u @ %u spp in %.2fs (%.2f Msamples/s)\n", width, height, samples, seconds,
+	fprintf(stderr, "rendered %ux%u @ %u spp in %.6fs (%.2f Msamples/s)\n", width, height, samples, seconds,
 	        (double)width * height * samples / seconds / 1e6);
 }
 

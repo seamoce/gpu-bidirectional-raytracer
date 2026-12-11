@@ -11,7 +11,7 @@ TEX       := $(MAIN).tex
 SOURCES   := $(TEX) preamble.tex references.bib \
              $(wildcard chapters/*.tex) $(wildcard front/*.tex) \
              $(wildcard appendices/*.tex) $(wildcard figures/tikz/*.tex) \
-             $(wildcard listings/*.txt)
+             $(wildcard listings/*.txt) $(wildcard figures/renders/*)
 
 TECTONIC  := $(shell command -v tectonic 2>/dev/null)
 LATEXMK   := $(shell command -v latexmk 2>/dev/null)
@@ -48,7 +48,7 @@ watch:
 overleaf: $(OUTDIR)/$(MAIN).pdf
 	rm -f $(OUTDIR)/$(MAIN)-overleaf.zip
 	zip -r $(OUTDIR)/$(MAIN)-overleaf.zip $(TEX) preamble.tex references.bib \
-	    chapters front appendices figures listings -x "*.DS_Store"
+	    chapters front appendices benchmarks figures listings -x "*.DS_Store"
 	@echo "Wrote $(OUTDIR)/$(MAIN)-overleaf.zip"
 
 clean:

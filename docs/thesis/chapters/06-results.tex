@@ -4,8 +4,9 @@
 \chapter{Results}
 \label{chap:results}
 
-The application was measured on three machines, whose characteristics are listed in
-\Cref{tab:machines} and, for the graphics cards, in \Cref{tab:gpu_specs}.
+The original application was measured on three machines, whose characteristics are listed in
+\Cref{tab:machines,tab:gpu_specs}. The first four tests report those historical measurements.
+\Cref{sec:metal-benchmark} presents a separate benchmark of the current Metal renderer.
 
 \begin{table}[t]
 \centering
@@ -48,12 +49,10 @@ Memory              & 2048\,MB & 1024\,MB & 2048\,MB\\
 \end{table}
 
 \begin{keyeq}[Reading these numbers today]
-The figures in this chapter were taken in 2013, on the hardware of
-\Cref{tab:machines}, with the CUDA version of the renderer. They are reported as
-measured, not re-run: the machines are long retired. What can be reproduced today
-from the repository is the \emph{behaviour} --- the convergence of the estimator,
-the role of the virtual lights, the difference between the backends --- which is what
-\cref{app:reproduction} is for.
+Tests 1--4 are reported from the 2013 experiments, not re-run on the original
+hardware. The new benchmark compares two revisions on the same Apple GPU. It does
+not compare that GPU with the retired CUDA cards: the hardware, code and workloads
+differ. See \cref{app:reproduction} for commands to run the modern experiment.
 \end{keyeq}
 
 \section{Evaluating the output}
@@ -482,3 +481,78 @@ while the Quadro FX 3800 has 48, and can absorb a much larger flow of special fu
 \item \textbf{Portability (Test 4).} Throughput is not a property of the algorithm alone;
       it depends on the scene and on which units of the chip the scene stresses.
 \end{itemize}
+
+\clearpage % Keep the historical figures before the modern comparison.
+\section{Modern benchmark: the Metal light-pass update}
+\label{sec:metal-benchmark}
+
+The earlier Metal revision (\texttt{3fe5a67}) stopped a light path at its first
+contributing diffuse hit. The update uses reservoir sampling to keep one of the $k$
+contributing diffuse hits with probability $1/k$, scaling its power by $k$ to estimate
+their sum. It also corrects the weights when emitters receive unequal numbers of paths.
+The VLP buffer size and the number of VLP lookups per camera vertex are unchanged.
+
+\paragraph{Protocol.}
+Both revisions ran headlessly on the same Apple M4 (10-core GPU, 24\,GB, macOS 26.7.3)
+with identical scenes and settings: $640\times360$ pixels, 512 samples per pixel (spp),
+4,096 light paths per pass, camera depth 8, and light depth 4. After a warm-up, we ran
+three seeds, alternating revision order, and timed the render loop (including GPU
+waits, excluding shader compilation and export). PSNR compares displayed 8-bit RGB
+with an independent 8,192-spp render of the \emph{updated} revision; it measures
+agreement with that render, not physical accuracy. See \Cref{sec:reproduce-metal-benchmark}
+for the commands and raw data.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{\textbf{Render time (s)}} & \multicolumn{2}{c}{\textbf{PSNR (dB)}}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+\textbf{Scene} & Before & After & Before & After\\
+\midrule
+Cornell Box   & 0.75 & 0.74 & 20.60 & 40.03\\
+Neon Nocturne & 0.92 & 0.93 & 38.03 & 38.26\\
+\bottomrule
+\end{tabular}
+\caption{Equal-sample Metal benchmark. Each entry is the median across three seeds.
+Times are rounded to hundredths of a second, the precision reported by the earlier build.}
+\label{tab:metal-benchmark}
+\end{table}
+
+In \Cref{fig:metal-before-after}, the Cornell Box floor and back wall show more
+colour from the side walls. Its PSNR gap reflects a change in lighting, not just less
+noise. In the more open Neon Nocturne the difference is much smaller. The timings
+are close for both scenes; three runs per revision do not establish a speedup.
+
+\begin{figure}[H]
+\centering
+\subcaptionbox{Cornell Box, before}{\includegraphics[width=0.48\textwidth]{figures/renders/metal-cornell-before.png}}\hfill
+\subcaptionbox{Cornell Box, after}{\includegraphics[width=0.48\textwidth]{figures/renders/metal-cornell-after.png}}\\[6pt]
+\subcaptionbox{Neon Nocturne, before}{\includegraphics[width=0.48\textwidth]{figures/renders/metal-nocturne-before.png}}\hfill
+\subcaptionbox{Neon Nocturne, after}{\includegraphics[width=0.48\textwidth]{figures/renders/metal-nocturne-after.png}}
+\caption{Before (left) and after (right) the Metal light-pass update. All panels use
+seed 1729 and 512 spp, with the same framing and display mapping within each pair.}
+\label{fig:metal-before-after}
+\end{figure}
+
+\clearpage
+\section{New scenes: a studio still life and a nocturne}
+\label{sec:modern-scenes}
+
+The two scenes in \Cref{fig:modern-scenes} use the same sphere primitives as the
+historical tests. \emph{Porcelain Orbit} uses a warm key and a cool fill to separate
+ivory, terracotta, glass and chrome. \emph{Neon Nocturne} uses cyan and magenta
+emitters to distinguish matte, mirrored and refractive forms against a dark backdrop.
+These are gallery renders rather than timing results. Both scenes are bundled with
+the macOS viewer and can be inspected using its \emph{Explore Scene} mode: a shaded
+geometry preview that pauses path tracing while the camera moves.
+
+\begin{figure}[!htbp]
+\centering
+\subcaptionbox{Porcelain Orbit}{\includegraphics[width=0.82\textwidth]{figures/renders/porcelain-orbit.png}}\\[6pt]
+\subcaptionbox{Neon Nocturne}{\includegraphics[width=0.82\textwidth]{figures/renders/neon-nocturne.png}}
+\caption{New scenes rendered with the updated Metal backend at $1280\times720$ and
+4,096 spp (camera depth 8, light depth 4, 4,096 light paths per pass, seed 1729).}
+\label{fig:modern-scenes}
+\end{figure}

@@ -122,6 +122,24 @@ static NSError* MakeError(NSString* message)
 	[self resetAccumulation];
 }
 
+- (id<MTLBuffer>)sphereBuffer
+{
+	return _sphereBuffer;
+}
+
+- (uint32_t)maxLightDepth
+{
+	return _config.max_light_depth;
+}
+
+- (void)setMaxLightDepth:(uint32_t)depth
+{
+	if (_config.max_light_depth == depth)
+		return;
+	_config.max_light_depth = depth;
+	[self resetAccumulation];
+}
+
 - (void)resetAccumulation
 {
 	_frameCount = 0;

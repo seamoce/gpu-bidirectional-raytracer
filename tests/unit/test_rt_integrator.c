@@ -57,6 +57,36 @@ TEST(light_path_deposits_virtual_light_on_enclosing_diffuse_surface)
 	}
 }
 
+TEST(light_path_beyond_first_diffuse_hit_adds_indirect_light)
+{
+	/* Almost every ray hits the shell twice: the tiny central emitter can
+	 * intercept a few returning rays. With albedo 1/2, summing both diffuse
+	 * hits should carry 1 + 1/2 units of power, on average. */
+	RtSphere spheres[] = {
+	    sphere(100.f, rt_vec3_zero(), rt_vec3_zero(), rt_vec3_splat(0.5f), RT_MATERIAL_DIFFUSE),
+	    sphere(1.f, rt_vec3_zero(), rt_vec3_splat(8.f), rt_vec3_zero(), RT_MATERIAL_DIFFUSE),
+	};
+	rt_uint emitters[] = {1};
+	const rt_uint count = 4096u;
+	RtRenderSettings shallow = settings_for(2, 1, count);
+	RtRenderSettings deep = shallow;
+	deep.max_light_depth = 2u;
+	double total = 0.0;
+	rt_uint later_hits = 0u;
+	for (rt_uint i = 0; i < count; ++i)
+	{
+		RtRng first_rng = rt_light_path_rng(shallow, i);
+		RtRng deep_rng = rt_light_path_rng(deep, i);
+		RtVirtualLight first = rt_trace_light_path(spheres, emitters, shallow, i, &first_rng);
+		RtVirtualLight bounced = rt_trace_light_path(spheres, emitters, deep, i, &deep_rng);
+		if (rt_vec3_length(rt_vec3_sub(first.position, bounced.position)) > 0.1f)
+			++later_hits;
+		total += bounced.power.x;
+	}
+	EXPECT_TRUE(later_hits > count / 3u && later_hits < 2u * count / 3u);
+	EXPECT_NEAR(1.5, total / count, 0.05);
+}
+
 TEST(light_pass_keeps_virtual_lights_of_every_emitter)
 {
 	/* Regression: the legacy CUDA light pass wrote every light's VPLs to the same slots, so
@@ -91,6 +121,50 @@ TEST(light_pass_keeps_virtual_lights_of_every_emitter)
 	}
 	EXPECT_TRUE(on_left == VPL_COUNT / 2);
 	EXPECT_TRUE(on_right == VPL_COUNT / 2);
+}
+
+TEST(light_pass_balances_emitters_with_an_uneven_path_budget)
+{
+	/* Equal lamps light isolated shells. With three paths, both shells must
+	 * contribute equally to the camera's average, even if one gets two paths. */
+	RtVec3 left = rt_vec3(-100.f, 0.f, 0.f);
+	RtVec3 right = rt_vec3(100.f, 0.f, 0.f);
+	RtSphere spheres[] = {
+	    sphere(10.f, left, rt_vec3_zero(), rt_vec3_splat(1.f), RT_MATERIAL_DIFFUSE),
+	    sphere(10.f, right, rt_vec3_zero(), rt_vec3_splat(1.f), RT_MATERIAL_DIFFUSE),
+	    sphere(1.f, left, rt_vec3_splat(4.f), rt_vec3_zero(), RT_MATERIAL_DIFFUSE),
+	    sphere(1.f, right, rt_vec3_splat(4.f), rt_vec3_zero(), RT_MATERIAL_DIFFUSE),
+	};
+	rt_uint emitters[] = {2, 3};
+	RtRenderSettings settings = settings_for(4, 2, 3);
+	float left_power = 0.f, right_power = 0.f;
+	for (rt_uint i = 0; i < 3u; ++i)
+	{
+		RtRng rng = rt_light_path_rng(settings, i);
+		RtVirtualLight vpl = rt_trace_light_path(spheres, emitters, settings, i, &rng);
+		if (vpl.position.x < 0.f)
+			left_power += vpl.power.x;
+		else
+			right_power += vpl.power.x;
+	}
+	EXPECT_NEAR(1.f, left_power / 3.f, 1e-5);
+	EXPECT_NEAR(1.f, right_power / 3.f, 1e-5);
+
+	/* With fewer paths than lamps, both must still contribute over frames. */
+	settings.virtual_light_count = 1u;
+	left_power = 0.f;
+	right_power = 0.f;
+	for (settings.frame_index = 0u; settings.frame_index < 1024u; ++settings.frame_index)
+	{
+		RtRng rng = rt_light_path_rng(settings, 0u);
+		RtVirtualLight vpl = rt_trace_light_path(spheres, emitters, settings, 0u, &rng);
+		if (vpl.position.x < 0.f)
+			left_power += vpl.power.x;
+		else
+			right_power += vpl.power.x;
+	}
+	EXPECT_NEAR(1.f, left_power / 1024.f, 0.12);
+	EXPECT_NEAR(1.f, right_power / 1024.f, 0.12);
 }
 
 TEST(area_light_estimate_matches_analytic_irradiance)
@@ -165,7 +239,9 @@ TEST(camera_path_sees_emitter_through_mirror)
 const TestSuite rt_integrator_suite = TEST_SUITE("rt_integrator",
                                                  TEST_CASE(light_path_without_emitters_yields_no_virtual_light),
                                                  TEST_CASE(light_path_deposits_virtual_light_on_enclosing_diffuse_surface),
+                                                 TEST_CASE(light_path_beyond_first_diffuse_hit_adds_indirect_light),
                                                  TEST_CASE(light_pass_keeps_virtual_lights_of_every_emitter),
+                                                 TEST_CASE(light_pass_balances_emitters_with_an_uneven_path_budget),
                                                  TEST_CASE(area_light_estimate_matches_analytic_irradiance),
                                                  TEST_CASE(area_light_is_blocked_by_occluder_and_ignored_below_horizon),
                                                  TEST_CASE(virtual_light_contribution_uses_both_cosines),

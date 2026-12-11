@@ -4,7 +4,7 @@
 #   make            build everything supported on this machine
 #   make test       unit tests (no GPU needed)
 #   make cpu        build/bdpt-cpu     CPU reference renderer (any OS)
-#   make metal      build/bdpt-metal   Metal renderer (macOS)
+#   make metal      build/BDPT.app and build/bdpt-metal (macOS)
 #   make cuda       build/bdpt-cuda    CUDA renderer (needs nvcc)
 #
 # Layout: src/kernel   shared rendering code (C99 / C++ / MSL / CUDA)
@@ -39,6 +39,10 @@ HAVE_NVCC  := $(shell command -v $(NVCC) 2>/dev/null)
 obj = $(patsubst %,$(OBJ)/%.o,$(basename $(1)))
 
 KERNEL_HEADERS := $(wildcard src/kernel/*.h)
+METAL_SHADER   := src/backends/metal/shaders/path_tracer.metal
+MAC_CONTENTS   := $(BUILD)/BDPT.app/Contents
+MAC_RESOURCES  := $(MAC_CONTENTS)/Resources
+MAC_APP_DATA   := $(addprefix $(MAC_RESOURCES)/,$(KERNEL_HEADERS) $(METAL_SHADER) $(wildcard assets/scenes/*.scn))
 HOST_OBJS  := $(call obj,$(wildcard src/host/*.c))
 APP_OBJS   := $(call obj,$(wildcard src/apps/common/*.c))
 CPU_OBJS   := $(call obj,$(wildcard src/backends/cpu/*.c))
@@ -54,7 +58,7 @@ ifneq ($(HAVE_NVCC),)
   ALL_TARGETS += cuda
 endif
 
-.PHONY: all cpu metal cuda test check-cxx metal-shaders clean
+.PHONY: all cpu metal macos-app cuda test check-cxx metal-shaders clean
 all: $(ALL_TARGETS)
 
 # ------------------------------------------------------------------ compile rules
@@ -81,9 +85,27 @@ cpu: $(BUILD)/bdpt-cpu
 $(BUILD)/bdpt-cpu: $(call obj,src/apps/cli/main.c) $(APP_OBJS) $(HOST_OBJS) $(CPU_OBJS)
 	$(CC) $(OPENMP_FLAGS) -o $@ $^ $(LDLIBS)
 
-metal: $(BUILD)/bdpt-metal
+metal: $(BUILD)/bdpt-metal macos-app
 $(BUILD)/bdpt-metal: $(METAL_OBJS) $(APP_OBJS) $(HOST_OBJS)
-	clang -o $@ $^ -framework Metal -framework MetalKit -framework Cocoa -framework QuartzCore $(LDLIBS)
+	clang -o $@ $^ -framework Metal -framework MetalKit -framework Cocoa -framework QuartzCore -framework UniformTypeIdentifiers $(LDLIBS)
+
+macos-app: $(MAC_CONTENTS)/MacOS/bdpt-metal $(MAC_CONTENTS)/Info.plist $(MAC_RESOURCES)/BDPT.icns $(MAC_APP_DATA)
+
+$(MAC_CONTENTS)/MacOS/bdpt-metal: $(BUILD)/bdpt-metal
+	@mkdir -p $(dir $@)
+	cp $< $@
+
+$(MAC_CONTENTS)/Info.plist: src/apps/macos/Info.plist
+	@mkdir -p $(dir $@)
+	cp $< $@
+
+$(MAC_RESOURCES)/BDPT.icns: assets/macos/BDPT.icns
+	@mkdir -p $(dir $@)
+	cp $< $@
+
+$(MAC_RESOURCES)/%: %
+	@mkdir -p $(dir $@)
+	cp $< $@
 
 cuda: $(BUILD)/bdpt-cuda
 $(BUILD)/bdpt-cuda: $(call obj,src/apps/cuda/main.c) $(CUDA_OBJS) $(APP_OBJS) $(HOST_OBJS)
@@ -103,7 +125,7 @@ check-cxx: $(KERNEL_HEADERS)
 	@echo "src/kernel compiles as C++14: ok"
 
 # Offline shader validation (needs the full Xcode, not just the Command Line Tools).
-metal-shaders: src/backends/metal/shaders/path_tracer.metal $(KERNEL_HEADERS)
+metal-shaders: $(METAL_SHADER) $(KERNEL_HEADERS)
 	@mkdir -p $(BUILD)
 	xcrun -sdk macosx metal -std=macos-metal2.3 -Wall -Werror -Isrc -c $< -o $(BUILD)/path_tracer.air
 	xcrun -sdk macosx metallib $(BUILD)/path_tracer.air -o $(BUILD)/path_tracer.metallib

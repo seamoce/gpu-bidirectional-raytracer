@@ -20,10 +20,13 @@ typedef struct CameraRig
 	RtVec3 target;
 } CameraRig;
 
-/* Translates eye and target together along the camera's own axes. */
+/* Translates eye and target along the viewing direction, camera right, or world up. */
 void camera_rig_move_forward(CameraRig* rig, float distance);
 void camera_rig_move_right(CameraRig* rig, float distance);
 void camera_rig_move_up(CameraRig* rig, float distance);
+
+/* Translates in the image plane, even when the camera is pitched. */
+void camera_rig_pan(CameraRig* rig, float right, float up);
 
 /* Rotates the target around the eye (yaw about world Y, pitch about camera right). */
 void camera_rig_yaw(CameraRig* rig, float radians);

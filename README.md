@@ -1,8 +1,8 @@
 # bdpt — GPU Bidirectional Ray Tracer
 
 A bidirectional path tracer written in C with three interchangeable backends: **Metal** (macOS), **CUDA** (NVIDIA)
-and a **CPU** reference renderer that runs anywhere. All three run the same light transport code, so they
-produce the same image for the same seed.
+and a **CPU** reference renderer. All three run the same light transport code. With the same seed,
+images should be close, but GPU and CPU floating-point results need not be identical.
 
 ![Sample Render](https://raw.githubusercontent.com/sim186/gpu_bidirectional_raytracer/master/assets/images/path.png)
 
@@ -17,8 +17,8 @@ produce the same image for the same seed.
 - **Bidirectional path tracing**: light paths deposit virtual point lights; camera paths gather them together with direct light from the area lights
 - **One integrator, three backends**: `src/kernel/` compiles unchanged as C, C++, Metal Shading Language and CUDA
 - **Materials**: diffuse, mirror, glass (Fresnel), spherical area lights
-- **Interactive Metal app** with camera and object controls, plus headless rendering on every backend
-- **Unit tested**: 51 tests, no GPU needed (`make test`)
+- **Interactive Metal app** with native menus, live render settings, a statistics HUD, and PNG export; all backends also render headlessly
+- **Unit tested**: no GPU needed (`make test`)
 - **Scene files**: `.scn` text format, 24 sample scenes
 
 ## Project Structure
@@ -50,7 +50,7 @@ src/
 └── apps/                executables: argument handling, wiring, UI
     ├── common/            start-up and reporting shared by all apps
     ├── cli/               -> build/bdpt-cpu
-    ├── macos/             -> build/bdpt-metal (window + headless)
+    ├── macos/             -> build/BDPT.app (native viewer) and build/bdpt-metal (CLI)
     └── cuda/              -> build/bdpt-cuda  (headless)
 tests/
 ├── unit/                test_<module>.c for every module, test_main.c runner
@@ -75,7 +75,8 @@ Dependencies point one way: `apps` → `backends` → `host` → `kernel`.
 make            # everything this machine supports (CPU + tests; Metal on macOS; CUDA if nvcc is found)
 make test       # unit tests
 make cpu        # build/bdpt-cpu
-make metal      # build/bdpt-metal
+make metal      # build/BDPT.app and build/bdpt-metal
+open build/BDPT.app  # launch the viewer, or double-click it in Finder
 make cuda       # build/bdpt-cuda      e.g. make cuda NVCC_ARCH=-arch=sm_86
 make clean
 ```
@@ -91,23 +92,53 @@ make clean
 ```
 
 All three accept `--width`, `--height`, `--spp`, `--seed`, `--vpls`, `--depth`, `--light-depth`, `--out`,
-`--help`, and the original form `<width> <height> <scene>`. Run `bdpt-metal` from the repository root
-(shaders are compiled from source at start-up) or set `RT_SOURCE_ROOT`.
+`--help`, and the original form `<width> <height> <scene>`. `BDPT.app` includes the shader source
+and the example scenes. If running the standalone `bdpt-metal` binary, run it from the repository
+root or set `RT_SOURCE_ROOT` so it can compile the shaders at start-up.
 
-With the same seed every backend traces the same random paths, so the CPU image is a reference for the
-GPUs: `python3 tests/tools/compare_images.py cpu.ppm gpu.ppm`.
+`--light-depth N` caps the number of surface hits on the **light** side, including mirror and glass hits.
+The default (`1`) keeps the fast one-hit mode. Try `--light-depth 4` to let a light ray continue past
+its first diffuse hit. `--vpls N` is the number of light paths per frame. Each path still takes one
+virtual-light slot: it randomly keeps one diffuse hit and weights it so all its diffuse hits can
+contribute on average. Increasing depth does not enlarge the VPL buffer.
 
-### Interactive Controls (Metal)
+Use a same-seed CPU image to check GPU agreement:
+`python3 tests/tools/compare_images.py cpu.ppm gpu.ppm`.
 
-- **Arrow keys**: rotate the camera
-- **W / S, A / D**: move forward / back, left / right
-- **R / F**: move up / down
+### Interactive Metal Viewer
+
+**File → Open Scene** opens the Scene Library with seven ready-made scenes, including **Porcelain Orbit**
+and **Neon Nocturne**, framed for the **1280 × 720** image-size preset. Choose **Browse Files…**
+there (or directly under **File**) to load your own `.scn`. **File → Export PNG** saves the current render,
+and **BDPT → About BDPT** links to the project repository. **Render** lets you pause, restart, and pick a light depth or image size. **Image Size** offers presets
+or a custom width and height in pixels. Resizing the window only changes the preview; the finished PNG
+always uses the chosen render dimensions. Changing the image size, light depth, or camera restarts
+accumulation. **View → Show HUD** toggles the completed sample count, active render time, light depth,
+and render size. **View → Show Controls HUD** toggles the separate on-screen guide; **Help → Mouse &
+Keyboard Controls** lists all commands.
+
+Use **Explore** in the toolbar or **⌘E** to stop path tracing and navigate with a fast, on-demand geometry
+preview. It's separate from **Pause**, which freezes the finished samples on screen. The preview uses
+approximate shading (no reflections, refractions, or global illumination) and isn't exported. Press **⌘E**
+again to resume: if you moved the camera, edited the scene, or changed render settings, sampling starts from
+zero at the new view; otherwise the previous samples are kept.
+
+- **Click**: select the visible object. Its highlight and label appear in the viewer, not in the export.
+- **Tap Control or Tab**: toggle Selection Mode. **Drag** an object in this mode to move it in the
+  plane of the image. Use **arrows** to browse objects or **W A S D / R F** to move the selection along
+  the scene axes. **Esc** clears the selection and exits the mode. The **Scene** menu has the same
+  selection commands.
+- **Drag** (outside Selection Mode): look around from the current camera position
+- **Right-drag or Shift-drag**: pan the camera in either mode
+- **Scroll**: move forward or back
+- **Arrow keys** (outside Selection Mode): rotate the camera
+- **W / S, A / D** (outside Selection Mode): move forward / back, left / right
+- **R / F** (outside Selection Mode): move up / down
 - **PageUp / PageDown**: move the camera target up / down
-- **+ / -**: select next / previous sphere; **4 6 / 8 2 / 9 3** move it along x / z / y
 - **Space**: restart accumulation
-- **P**: save the current image (`--out`, default `image.ppm`)
-- **H**: print help, **I**: print camera position
-- **Esc**: quit
+- **P**: quick-save the current image as PPM (`--out`, default `image.ppm`)
+- **H**: show keyboard shortcuts, **I**: show camera position
+- **⌘Q**: quit
 
 ### Scene File Format
 
@@ -134,6 +165,8 @@ The `assets/scenes/` directory contains various pre-configured scenes:
 - `cornell_mirror.scn`: Cornell box with mirror sphere
 - `cornell_glass.scn`: Cornell box with glass sphere
 - `caustic.scn`: Scene demonstrating caustic effects
+- `porcelain_orbit.scn`: Warm studio still life in ivory, glass, and terracotta
+- `neon_nocturne.scn`: A dark sculptural arrangement under cyan and magenta light
 - `simple.scn`: Simple test scene
 - And many more...
 
@@ -154,10 +187,37 @@ convergence of the CPU renderer.
 CI (`.github/workflows/ci.yml`): unit tests on Linux and macOS; Metal app build, offline shader compile and
 a headless Metal render compared with the CPU reference on macOS; `nvcc` build in NVIDIA's CUDA container.
 
+## Benchmarking light depth
+
+```bash
+make cpu
+python3 -B tests/tools/benchmark_light_depth.py \
+  --output-dir "$HOME/Documents/agents/bdpt/light-depth-benchmark"
+```
+
+This runs Cornell, a glass caustic, and a two-light scene at depths 1, 2, and 4, with targets of
+0.25 and 0.75 seconds. It calibrates the samples per pixel for each scene and depth, reports actual
+render-loop time, and flags runs outside ±15% of the target. It keeps both seeds' PPMs, a comparison
+image for each scene, a CSV, and the run settings. Use `--renderer build/bdpt-metal` for Metal or
+`--help` to choose other scenes, depths, sizes, or time targets. Use a fresh output directory for each run.
+
+- **Noise RMSE** measures how much two independent seeds disagree at the same settings, in 8-bit
+  channel levels (lower is better). It says nothing about whether the lighting is correct.
+- **PSNR** measures how close each output is to a high-sample render at the deepest tested setting
+  (higher is closer). It uses the displayed RGB values, not linear radiance. The comparison image
+  shares the renderer's approximations, so this is not a test of physical accuracy.
+
+Compare rows within a scene and time budget, then inspect the images or a crop of the floor, corners,
+shadows, or caustic. A whole-image score can hide a small but important lighting difference.
+
+The thesis also includes a **before/after Metal benchmark** at fixed samples per pixel. See
+[Appendix A of the thesis](docs/thesis/thesis.pdf) for the `tests/tools/benchmark_revisions.py` command,
+[the raw measurements](docs/thesis/benchmarks/metal-revisions.csv), and Chapter 6 for the render pairs.
+
 ## Output
 
-Images are binary PPM. Convert with `sips -s format png out.ppm --out out.png` (macOS) or
-`convert out.ppm out.png` (ImageMagick).
+Headless output is binary PPM. The Metal viewer also exports PNG directly. To convert a PPM, use
+`sips -s format png out.ppm --out out.png` (macOS) or `convert out.ppm out.png` (ImageMagick).
 
 ## Contributing
 
@@ -183,11 +243,11 @@ Images are binary PPM. Convert with `sips -s format png out.ppm --out out.png` (
 
 ## Known Issues
 
-- The virtual-light term omits the 1/d² falloff (as in the original renderer, to avoid singularities), so it is a
-  stylised, biased indirect-light estimate rather than a converging one.
+- The virtual-light term omits the 1/d² falloff (as in the original renderer, to avoid singularities).
+  More samples reduce noise but do not remove this bias.
 - `bdpt-cuda` is headless; there is no interactive CUDA window yet.
 - The original CUDA/OpenGL renderer (`device.cu`, `smallpt_cpu.c`, `display_func.c`) was removed; it is in git
-  history up to commit `7e88317`.
+  history up to commit `c6bd8a9`.
 
 ## Troubleshooting
 

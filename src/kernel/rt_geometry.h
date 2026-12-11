@@ -6,7 +6,7 @@
 
 #include "rt_vec3.h"
 
-/* Offset that keeps secondary rays from re-hitting the surface they left. */
+/* Ignore intersections this close to the ray origin to avoid self-intersections. */
 #define RT_RAY_EPSILON 0.01f
 #define RT_FAR_DISTANCE 1e20f
 

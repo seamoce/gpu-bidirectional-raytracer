@@ -4,7 +4,7 @@ English edition of my 2013 master's thesis (University of Naples "Federico II",
 Computer Science), translated from the Italian, re-typeset in LaTeX, re-drawn in TikZ
 and annotated with what happened to the code afterwards.
 
-**Read it here:** [`thesis.pdf`](thesis.pdf) (72 pages, ~3.7 MB).
+**Read it here:** [`thesis.pdf`](thesis.pdf).
 
 This is the document that describes the algorithm implemented in this repository. The
 code lives in [`src/`](../../src); the mapping from the pseudocode of the thesis to the
@@ -29,7 +29,8 @@ chapters/               01-introduction ... 07-conclusions
 front/                  title page, dedication, abstract + Riassunto, notation
 appendices/             reproduction guide for the current code base
 figures/tikz/           every diagram, one file per figure, shared styles.tex
-figures/renders/        the original render screenshots (compressed)
+figures/renders/        historical screenshots and new Metal renders
+benchmarks/             raw data for the modern Metal benchmark
 listings/               pseudocode and code fragments, included with \lstinputlisting
 build/                  LaTeX intermediates (ignored)
 thesis.pdf              the built document (committed)
@@ -74,12 +75,16 @@ well if the TeX Gyre OpenType fonts are unavailable.
 - **Structure.** Added: abstract, acknowledgements, notation table, contributions list,
   a taxonomy of the methods, a "what the four families say" summary, conclusions with a
   lessons-learned section, and Appendix A on reproducing the work with the current code.
-- **Honesty about the data.** The measurements are labelled as historical: the hardware
-  of Chapter 6 is retired and was not re-run. What is reproducible today is the
-  behaviour of the estimator, which Appendix A explains how to obtain.
+- **Modern benchmark and gallery.** Chapter 6 preserves the 2013 experiments and
+  adds a separate equal-sample Metal comparison with before/after images. It also
+  includes two new scenes: *Porcelain Orbit* and *Neon Nocturne*.
 
 ## Notes on the numbers
 
-All figures reported in Chapter 6 are the original 2013 measurements: PSNR of 42 dB at
-10 seconds rising to 77 dB at 10 minutes against a 15-minute reference; iteration counts
-of 43 to 11 432 in three minutes depending on scene and GPU.
+Tests 1–4 report the original measurements on 2013 hardware. The modern benchmark
+compares commit `3fe5a67` and the light-pass update on the same Apple M4. The updated
+`src/kernel/rt_integrator.h` used for the run has Git blob ID
+`a67a90d456fa03eafe361bc1d992fe9fae1543bb`. The
+[raw CSV](benchmarks/metal-revisions.csv) contains one row per scene, revision and seed.
+Appendix A gives the reproduction command. The new PSNR values use their own reference
+renders and should not be compared with the historical PSNR series.

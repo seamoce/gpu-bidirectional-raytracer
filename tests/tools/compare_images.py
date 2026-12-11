@@ -26,6 +26,8 @@ def read_ppm(path):
         raise ValueError(f"{path}: not an 8-bit binary PPM")
     width, height = int(tokens[1]), int(tokens[2])
     pixels = data[pos + 1:pos + 1 + width * height * 3]
+    if width <= 0 or height <= 0 or len(pixels) != width * height * 3:
+        raise ValueError(f"{path}: invalid dimensions or truncated pixel data")
     return width, height, pixels
 
 

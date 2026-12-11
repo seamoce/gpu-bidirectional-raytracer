@@ -21,6 +21,9 @@ NSString* RTFindSourceRoot(void)
 	NSString* fromEnv = NSProcessInfo.processInfo.environment[@"RT_SOURCE_ROOT"];
 	if (fromEnv)
 		[candidates addObject:fromEnv];
+	NSString* bundleResources = NSBundle.mainBundle.resourcePath;
+	if (bundleResources)
+		[candidates addObject:bundleResources];
 #ifdef RT_SOURCE_ROOT
 	[candidates addObject:@RT_SOURCE_ROOT];
 #endif

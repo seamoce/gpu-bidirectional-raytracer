@@ -12,11 +12,11 @@
 #include "host/cli_options.h"
 #include "apps/common/app_common.h"
 #import "backends/metal/metal_path_tracer.h"
-#import "render_view.h"
+#import "render_window_controller.h"
 #import "backends/metal/shader_compiler.h"
 
 @interface AppDelegate : NSObject <NSApplicationDelegate>
-@property(nonatomic, strong) NSWindow* window;
+@property(nonatomic, strong) RenderWindowController* renderWindow;
 @end
 
 @implementation AppDelegate
@@ -26,48 +26,17 @@
 }
 @end
 
-static void InstallMenu(void)
-{
-	NSMenu* menuBar = [NSMenu new];
-	NSMenuItem* appItem = [NSMenuItem new];
-	[menuBar addItem:appItem];
-	NSMenu* appMenu = [NSMenu new];
-	[appMenu addItemWithTitle:@"Quit" action:@selector(terminate:) keyEquivalent:@"q"];
-	appItem.submenu = appMenu;
-	NSApp.mainMenu = menuBar;
-}
-
-static int RunInteractive(MetalPathTracer* tracer, id<MTLCommandQueue> queue, Scene* scene,
-                          const CliOptions* options)
+static int RunInteractive(MetalPathTracer* tracer, id<MTLLibrary> library, id<MTLCommandQueue> queue,
+                          Scene* scene, const CliOptions* options)
 {
 	NSApplication* app = [NSApplication sharedApplication];
 	app.activationPolicy = NSApplicationActivationPolicyRegular;
-	InstallMenu();
-
-	AppDelegate* delegate = [AppDelegate new];
+	/* NSApplication doesn't own its delegate; keep the window alive until run returns. */
+	__attribute__((objc_precise_lifetime)) AppDelegate* delegate = [AppDelegate new];
+	delegate.renderWindow = [[RenderWindowController alloc] initWithTracer:tracer library:library
+	                                                               queue:queue scene:scene options:options];
 	app.delegate = delegate;
-
-	NSRect frame = NSMakeRect(0, 0, options->render.width, options->render.height);
-	NSWindow* window = [[NSWindow alloc]
-	    initWithContentRect:frame
-	              styleMask:NSWindowStyleMaskTitled | NSWindowStyleMaskClosable |
-	                        NSWindowStyleMaskResizable | NSWindowStyleMaskMiniaturizable
-	                backing:NSBackingStoreBuffered
-	                  defer:NO];
-	window.title = @"bdpt Metal";
-	window.contentAspectRatio = frame.size;
-	RenderView* view = [[RenderView alloc] initWithFrame:frame
-	                                              tracer:tracer
-	                                               queue:queue
-	                                               scene:scene
-	                                          outputPath:@(options->output_path)];
-	window.contentView = view;
-	[window center];
-	[window makeKeyAndOrderFront:nil];
-	[window makeFirstResponder:view];
-	delegate.window = window;
-
-	RTPrintControls();
+	[delegate.renderWindow present];
 	[app activateIgnoringOtherApps:YES];
 	[app run];
 	return EXIT_SUCCESS;
@@ -150,7 +119,7 @@ int main(int argc, char** argv)
 
 		id<MTLCommandQueue> queue = [device newCommandQueue];
 		int result = options.headless ? RunHeadless(tracer, queue, &options)
-		                              : RunInteractive(tracer, queue, &scene, &options);
+		                              : RunInteractive(tracer, library, queue, &scene, &options);
 		scene_destroy(&scene);
 		return result;
 	}

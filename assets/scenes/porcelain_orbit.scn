@@ -1,0 +1,21 @@
+# Porcelain Orbit — ivory and terracotta on a warm cyclorama.
+# Camera composed for a 16:9 frame.
+camera 8 53 131   0 24 0
+size 13
+# Floor and backdrop
+sphere 10000  0 -10000 0      0 0 0        0.63 0.48 0.38  0
+sphere 10000  0 48 -10083     0 0 0        0.76 0.59 0.47  0
+# Large soft key and cool fill, both outside the frame
+sphere 23  -68 104 43         11 8.6 6.7   0 0 0  3
+sphere 21  102 61 60          4.1 6.1 8.2  0 0 0  3
+# The hero forms
+sphere 26  -22 26 -6          0 0 0        0.92 0.86 0.75  0
+sphere 18   26 18 2           0 0 0        0.93 0.99 0.96  2
+sphere 11   49 11 -11         0 0 0        0.88 0.40 0.22  0
+sphere 8   -52 8 16           0 0 0        0.92 0.91 0.87  1
+# Small accents trace an arc around the two main spheres
+sphere 4.8  -34 4.8 28        0 0 0        0.31 0.49 0.43  0
+sphere 3.8  -24 3.8 37        0 0 0        0.86 0.47 0.28  0
+sphere 3    -13 3 42          0 0 0        0.92 0.86 0.75  0
+sphere 2.4   -3 2.4 43        0 0 0        0.31 0.49 0.43  0
+sphere 2      6 2 41          0 0 0        0.92 0.91 0.87  1

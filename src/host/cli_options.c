@@ -137,9 +137,9 @@ void cli_options_print_usage(FILE* stream, const char* program)
 	        "  --width N, --height N   image size (default 640x480)\n"
 	        "  --spp N                 samples per pixel to render (default 64)\n"
 	        "  --seed N                random seed (default 1)\n"
-	        "  --vpls N                virtual point lights per frame (default %u)\n"
+	        "  --vpls N                light paths per frame, one VPL slot each (default %u)\n"
 	        "  --depth N               max camera path length (default %u)\n"
-	        "  --light-depth N         max light path length (default %u)\n"
+	        "  --light-depth N         max surface hits per light path, including diffuse (default %u)\n"
 	        "  --out FILE, -o FILE     output image, binary PPM (default image.ppm)\n"
 	        "  --headless              render without a window, save, exit\n"
 	        "  --help, -h              show this help\n",

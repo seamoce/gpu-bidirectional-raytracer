@@ -3,9 +3,9 @@
  *
  * Two passes per frame, as in the original CUDA renderer:
  *
- *  1. Light pass  - one path per virtual light: start on a random light
- *                   source, bounce until the first diffuse surface and store
- *                   a virtual point light (VPL) there.
+ *  1. Light pass  - trace paths from emitters up to the configured depth.
+ *                   Each path stores one weighted sample of its diffuse hits
+ *                   as a virtual point light (VPL).
  *  2. Camera pass - one path per pixel: trace from the camera; at every
  *                   diffuse vertex add direct light from the area lights
  *                   (next-event estimation) and from one random VPL, which
@@ -99,11 +99,27 @@ RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
                                            RtRenderSettings settings, rt_uint path_index,
                                            RT_THREAD_PTR(RtRng) rng)
 {
-	if (settings.emitter_count == 0u)
+	const rt_uint emitter_count = settings.emitter_count;
+	const rt_uint path_count = settings.virtual_light_count;
+	if (emitter_count == 0u || path_count == 0u)
 		return rt_virtual_light_none();
 
-	/* Lights are picked round-robin; scaling by their number keeps the estimate unbiased. */
-	RtSphere light = spheres[emitter_indices[path_index % settings.emitter_count]];
+	/* Account for how often each emitter supplies a path. If there are too
+	 * few slots for round-robin coverage, give every emitter a chance instead. */
+	rt_uint emitter;
+	float emitter_weight;
+	if (path_count >= emitter_count)
+	{
+		emitter = path_index % emitter_count;
+		rt_uint paths_for_emitter = path_count / emitter_count + (emitter < path_count % emitter_count ? 1u : 0u);
+		emitter_weight = (float)path_count / (float)paths_for_emitter;
+	}
+	else
+	{
+		emitter = rt_rng_next_index(rng, emitter_count);
+		emitter_weight = (float)emitter_count;
+	}
+	RtSphere light = spheres[emitter_indices[emitter]];
 	float u1 = rt_rng_next_float(rng);
 	float u2 = rt_rng_next_float(rng);
 	RtVec3 light_normal = rt_sample_uniform_sphere(u1, u2);
@@ -111,8 +127,9 @@ RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
 	float u3 = rt_rng_next_float(rng);
 	float u4 = rt_rng_next_float(rng);
 	RtRay ray = rt_ray(start, rt_sample_cosine_hemisphere(light_normal, u3, u4));
-	RtVec3 power = rt_vec3_scale(light.emission,
-	                             RT_LIGHT_PATH_POWER_SCALE * (float)settings.emitter_count);
+	RtVec3 power = rt_vec3_scale(light.emission, RT_LIGHT_PATH_POWER_SCALE * emitter_weight);
+	RtVirtualLight vpl = rt_virtual_light_none();
+	rt_uint diffuse_hits = 0u;
 
 	for (rt_uint depth = 0u; depth < settings.max_light_depth; ++depth)
 	{
@@ -126,18 +143,35 @@ RT_FUNC RtVirtualLight rt_trace_light_path(RT_CONSTANT_PTR(RtSphere) spheres,
 		RtSurface surface = rt_surface_at(obj, ray, hit.distance);
 		if (obj.material == RT_MATERIAL_DIFFUSE)
 		{
-			RtVirtualLight vpl;
-			vpl.position = surface.point;
-			vpl.normal = surface.oriented_normal;
-			vpl.power = rt_vec3_mul(power, obj.color);
-			return vpl;
+			RtVec3 hit_power = rt_vec3_mul(power, obj.color);
+			if (rt_vec3_is_zero(hit_power))
+				break;
+			/* Reservoir sampling: each diffuse hit has a 1/diffuse_hits chance
+			 * of being kept. That lets every bounce contribute without enlarging
+			 * the VPL buffer or the camera pass. */
+			++diffuse_hits;
+			if (diffuse_hits == 1u || rt_rng_next_index(rng, diffuse_hits) == 0u)
+			{
+				vpl.position = surface.point;
+				vpl.normal = surface.oriented_normal;
+				vpl.power = hit_power;
+			}
 		}
+		if (depth + 1u == settings.max_light_depth)
+			break;
 		RtScatter next = rt_scatter(obj, surface.point, surface.normal,
 		                            surface.oriented_normal, ray.direction, rng);
 		power = rt_vec3_mul(power, next.weight);
 		ray = next.ray;
+		/* Launch the extra diffuse bounce on the outgoing side of the hit.
+		 * Rounded hit points on Cornell's large spheres can otherwise cause
+		 * an immediate false hit and different paths on CPU and GPU. */
+		if (obj.material == RT_MATERIAL_DIFFUSE)
+			ray.origin = rt_vec3_add_scaled(ray.origin, surface.oriented_normal, RT_RAY_EPSILON);
 	}
-	return rt_virtual_light_none();
+	/* Undo the selection probability: estimate the sum, not the average. */
+	vpl.power = rt_vec3_scale(vpl.power, (float)diffuse_hits);
+	return vpl;
 }
 
 /* --------------------------------------------------------------- camera pass */

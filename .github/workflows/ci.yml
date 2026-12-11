@@ -38,6 +38,11 @@ jobs:
         run: |
           ./build/bdpt-metal --headless --width 160 --height 120 --spp 16 -o metal.ppm
           python3 tests/tools/compare_images.py reference.ppm metal.ppm 3.0
+          ./build/bdpt-cpu --width 32 --height 24 --spp 8 --seed 42 --light-depth 4 \
+            -o reference-depth4.ppm assets/scenes/cornell.scn
+          ./build/bdpt-metal --headless --width 32 --height 24 --spp 8 --seed 42 --light-depth 4 \
+            -o metal-depth4.ppm assets/scenes/cornell.scn
+          python3 tests/tools/compare_images.py reference-depth4.ppm metal-depth4.ppm 3.0
       - uses: actions/upload-artifact@v4
         if: always()
         with:

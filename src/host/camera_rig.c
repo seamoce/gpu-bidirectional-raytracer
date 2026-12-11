@@ -26,6 +26,13 @@ void camera_rig_move_up(CameraRig* rig, float distance)
 	translate(rig, rt_vec3(0.f, distance, 0.f));
 }
 
+void camera_rig_pan(CameraRig* rig, float right, float up)
+{
+	RtCamera cam = frame_of(rig);
+	RtVec3 offset = rt_vec3_add_scaled(rt_vec3_scale(cam.right, right), cam.up, up);
+	translate(rig, offset);
+}
+
 /* Rodrigues' rotation of v around a unit axis. */
 static RtVec3 rotate_around_axis(RtVec3 v, RtVec3 axis, float radians)
 {

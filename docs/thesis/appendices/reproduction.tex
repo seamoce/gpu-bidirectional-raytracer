@@ -65,8 +65,9 @@ backends implement it identically.
 \midrule
 \texttt{--vpls N} & number of light paths per frame, that is the size of the virtual
 light buffer. More VLPs, less noise per frame, more memory traffic.\\
-\texttt{--light-depth N} & how far a light path may continue past its first diffuse hit.
-The default $N=1$ is the fast mode; Test 2.a is the study of what happens when $N$ grows.\\
+\texttt{--light-depth N} & maximum number of surface hits on a light path, starting
+at the emitter. The default $N=1$ is the fast mode; Test 2.a varies light-path depth
+and the number of paths together.\\
 \texttt{--depth N} & maximum number of vertices on the camera path, the classical
 recursion depth of \Cref{sec:path-tracing-algo}.\\
 \texttt{--seed S} & the PCG stream. Changing it changes the noise pattern, not the
@@ -77,6 +78,33 @@ converged image --- the visible proof that the estimator is unbiased.\\
 \Cref{sec:test2}.}
 \label{tab:knobs}
 \end{table}
+
+\section{Reproducing the modern Metal benchmark}
+\label{sec:reproduce-metal-benchmark}
+
+From the repository root on macOS, build the earlier revision in a separate directory
+and build the updated checkout in place. The script explicitly points each executable
+at its own shader sources, since Metal compiles them at startup. The scene paths
+are shared by both revisions.
+
+\begin{lstlisting}[style=pseudo, language={},
+  caption={Reproducing the before/after comparison in \Cref{sec:metal-benchmark}}]
+BEFORE=$(mktemp -d "${TMPDIR:-/tmp}/bdpt-before.XXXXXX")
+git archive 3fe5a67 | tar -xf - -C "$BEFORE"
+make -C "$BEFORE" metal
+make metal
+python3 -B tests/tools/benchmark_revisions.py \
+  --before-root "$BEFORE" --output-dir "$HOME/bdpt-benchmark" \
+  --scene assets/scenes/cornell.scn \
+  --scene assets/scenes/neon_nocturne.scn
+\end{lstlisting}
+
+The script saves the renders for seeds 1729, 7919 and 104729, the updated reference
+(seed 65537), settings in \texttt{run.json}, and one measurement per run in
+\texttt{results.csv}. Use an empty output directory. The measurements used in the
+thesis are under \texttt{docs/thesis/benchmarks/metal-revisions.csv} in the repository.
+To reproduce the gallery, run \texttt{build/bdpt-metal --headless} on either of the two
+new scene files using the settings in \Cref{fig:modern-scenes}.
 
 \section{Reading the code against the text}
 \label{sec:reading-code}

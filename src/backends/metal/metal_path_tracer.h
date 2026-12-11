@@ -19,11 +19,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly) id<MTLDevice> device;
 @property(nonatomic, readonly) uint32_t width;
 @property(nonatomic, readonly) uint32_t height;
+/* Changing the light side depth restarts accumulation without reallocating. */
+@property(nonatomic) uint32_t maxLightDepth;
 /* Samples per pixel accumulated so far (encoded, not necessarily completed). */
 @property(nonatomic, readonly) uint32_t frameCount;
 /* width * height BGRA8 pixels, top row first. Shared storage: CPU-readable
  * once the command buffers that wrote it have completed. */
 @property(nonatomic, readonly) id<MTLBuffer> pixelBuffer;
+/* Read-only RtSphere data for interactive tools; replaced when a scene is uploaded. */
+@property(nonatomic, readonly) id<MTLBuffer> sphereBuffer;
 
 - (nullable instancetype)initWithDevice:(id<MTLDevice>)device
                                 library:(id<MTLLibrary>)library

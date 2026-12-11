@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <title>BDPT — connected light and camera paths in a Cornell box</title>
+  <defs>
+    <linearGradient id="tile" x2="0.85" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#263443"/><stop offset="1" stop-color="#0a111b"/>
+    </linearGradient>
+    <linearGradient id="floor" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#4d6471"/><stop offset="1" stop-color="#273c4d"/>
+    </linearGradient>
+    <linearGradient id="wall" x2="1" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#c26364"/><stop offset="1" stop-color="#703044"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#ffe3a2" stop-opacity=".8"/><stop offset="1" stop-color="#fcb774" stop-opacity="0"/>
+    </radialGradient>
+    <clipPath id="room"><rect x="220" y="221" width="584" height="582" rx="80"/></clipPath>
+  </defs>
+
+  <rect x="94" y="108" width="836" height="831" rx="191" fill="#02060a" opacity=".48"/>
+  <rect x="90" y="88" width="844" height="844" rx="190" fill="url(#tile)"/>
+  <rect x="97" y="95" width="830" height="830" rx="183" fill="none" stroke="#91aebf" stroke-opacity=".23" stroke-width="8"/>
+
+  <g clip-path="url(#room)">
+    <rect x="220" y="221" width="584" height="582" fill="#465b68"/>
+    <path d="M220 221h584L651 381H373Z" fill="#697580"/>
+    <path d="M220 221l153 160v262L220 803Z" fill="url(#wall)"/>
+    <path d="M804 221L651 381v262l153 160Z" fill="#456181"/>
+    <path d="M220 803l153-160h278l153 160Z" fill="url(#floor)"/>
+    <path d="M220 221l153 160h278l153-160M373 381v262h278V381M220 803l153-160m431 160L651 643"
+          fill="none" stroke="#151c2d" stroke-opacity=".36" stroke-width="9" stroke-linejoin="round"/>
+    <circle cx="511" cy="323" r="120" fill="url(#glow)"/>
+    <path d="M511 323L667 482 414 592 543 723" fill="none" stroke="#18252f" stroke-opacity=".75"
+          stroke-width="44" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M511 323L667 482 414 592" fill="none" stroke="#ffcc7c"
+          stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M414 592l129 131" fill="none" stroke="#8ff3d8" stroke-width="26" stroke-linecap="round"/>
+    <circle cx="511" cy="323" r="35" fill="#fff1bb"/>
+    <circle cx="667" cy="482" r="21" fill="#fff1bb"/>
+    <circle cx="414" cy="592" r="25" fill="#f2fdef"/>
+    <circle cx="543" cy="723" r="31" fill="#8ff3d8"/>
+    <circle cx="543" cy="723" r="13" fill="#233745"/>
+  </g>
+  <rect x="220" y="221" width="584" height="582" rx="80" fill="none" stroke="#9ab4be" stroke-opacity=".48" stroke-width="9"/>
+</svg>
