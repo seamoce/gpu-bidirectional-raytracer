@@ -195,6 +195,10 @@ The `assets/scenes/` directory contains various pre-configured scenes:
 Landmark scenes, homages to famous places and film images built only from quads and spheres
 (render them at 16:9, for example `--width 1280 --height 720`):
 
+![Six landmark scenes: the monolith, the Pantheon's oculus, a neon alley, the Louvre pyramid at dusk, Stonehenge at sunrise, and a white void with red and blue glass spheres](assets/images/readme-landmark-scenes.webp)
+
+*CPU reference renders at 640x360, 128 to 1024 samples per pixel; left to right, top to bottom in the order listed.*
+
 - [`monolith.scn`](assets/scenes/monolith.scn): A black 1:4:9 slab on a pale plain, backlit by a sun just clearing a planet, after *2001: A Space Odyssey*
 - [`pantheon.scn`](assets/scenes/pantheon.scn): The coffered Roman rotunda, lit only by a disc of sunlight through the oculus. Nearly all of the room is bounce light, so it needs many samples
 - [`neon_alley.scn`](assets/scenes/neon_alley.scn): A wet side street under neon blade signs, in the spirit of *Blade Runner*. Try `--light-depth 3`
